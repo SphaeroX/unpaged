@@ -50,6 +50,10 @@
   "searchHint": "Im Dokument suchen",
   "searchNoResults": "Keine Treffer.",
   "searchLimited": "Nur die ersten {count} Treffer werden angezeigt.",
+  "searchPosition": "{current} / {count}",
+  "searchPrevious": "Vorheriger Treffer",
+  "searchNext": "Nächster Treffer",
+  "searchClose": "Suche schließen",
   "moreOptions": "Weitere Optionen",
   "gitHub": "Unpaged auf GitHub",
   "linkUnavailable": "Keine App gefunden, die den Link öffnen kann."

@@ -181,6 +181,20 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String searchPosition(int current, int count) {
+    return '$current / $count';
+  }
+
+  @override
+  String get searchPrevious => 'Vorheriger Treffer';
+
+  @override
+  String get searchNext => 'Nächster Treffer';
+
+  @override
+  String get searchClose => 'Suche schließen';
+
+  @override
   String get moreOptions => 'Weitere Optionen';
 
   @override

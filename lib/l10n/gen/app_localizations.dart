@@ -398,6 +398,30 @@ abstract class AppLocalizations {
   /// **'Only the first {count} matches are shown.'**
   String searchLimited(int count);
 
+  /// No description provided for @searchPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} / {count}'**
+  String searchPosition(int current, int count);
+
+  /// No description provided for @searchPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous match'**
+  String get searchPrevious;
+
+  /// No description provided for @searchNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next match'**
+  String get searchNext;
+
+  /// No description provided for @searchClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close search'**
+  String get searchClose;
+
   /// No description provided for @moreOptions.
   ///
   /// In en, this message translates to:

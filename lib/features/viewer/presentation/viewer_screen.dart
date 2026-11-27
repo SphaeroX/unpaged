@@ -14,7 +14,9 @@ import 'package:unpaged/features/progress/data/reading_position_repository.dart'
 import 'package:unpaged/features/progress/domain/reading_position.dart';
 import 'package:unpaged/features/reader/presentation/reader_screen.dart';
 import 'package:unpaged/features/search/domain/text_search.dart';
+import 'package:unpaged/features/search/presentation/search_hit_bar.dart';
 import 'package:unpaged/features/search/presentation/search_screen.dart';
+import 'package:unpaged/features/search/presentation/search_session.dart';
 import 'package:unpaged/features/share/presentation/share_menu.dart';
 import 'package:unpaged/l10n/gen/app_localizations.dart';
 
@@ -85,8 +87,16 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
   /// Moves the page view (fast scrolling, search hits).
   final _pages = PageViewController();
 
-  /// The last search, shown again when the search is reopened.
-  String _query = '';
+  /// The last search with its hits, for stepping from match to match.
+  late final _session = SearchSession(
+    (query) => searchPages(
+      ref
+          .read(pdfAdapterProvider)
+          .pageTexts(widget.path)
+          .map((p) => (p.page, p.text)),
+      query,
+    ),
+  );
 
   /// The search hit currently marked on its page.
   PageHighlight? _found;
@@ -94,28 +104,36 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
   /// Id of [_found]; annotation ids are positive.
   static const _foundId = -1;
 
+  @override
+  void dispose() {
+    _session.dispose();
+    super.dispose();
+  }
+
   Future<void> _search() async {
-    final adapter = ref.read(pdfAdapterProvider);
     final hit = await SearchScreen.show(
       context,
-      initialQuery: _query,
-      search: (query) {
-        _query = query;
-        return searchPages(
-          adapter.pageTexts(widget.path).map((p) => (p.page, p.text)),
-          query,
-        );
-      },
+      initialQuery: _session.query,
+      search: _session.run,
     );
     if (hit == null || !mounted) return;
+    _session.select(hit);
+    await _show(hit);
+  }
+
+  /// Marks [hit] on its page and turns there.
+  Future<void> _show(SearchHit? hit) async {
+    if (hit == null) return;
     final argb = Theme.of(context).colorScheme.tertiary.toARGB32();
-    final rects = await adapter.textRects(
-      widget.path,
-      page: hit.page,
-      start: hit.match.start,
-      end: hit.match.end,
-    );
-    if (!mounted) return;
+    final rects = await ref
+        .read(pdfAdapterProvider)
+        .textRects(
+          widget.path,
+          page: hit.page,
+          start: hit.match.start,
+          end: hit.match.end,
+        );
+    if (!mounted || _session.current != hit) return;
     setState(
       () => _found = PageHighlight(
         id: _foundId,
@@ -126,6 +144,11 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     );
     await _pages.goToPage(hit.page);
   }
+
+  void _closeSearch() => setState(() {
+    _session.close();
+    _found = null;
+  });
 
   void _onPageChanged(int page, int pageCount) {
     _page = page;
@@ -250,6 +273,17 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
           ),
         ]),
       ),
+      bottomNavigationBar: switch (_session.index) {
+        final index? => SearchHitBar(
+          index: index,
+          count: _session.hits.length,
+          onPrevious: () => unawaited(_show(_session.previous())),
+          onNext: () => unawaited(_show(_session.next())),
+          onOpenList: _search,
+          onClose: _closeSearch,
+        ),
+        null => null,
+      },
       body: info.when(
         data: (info) => ref
             .read(pdfAdapterProvider)

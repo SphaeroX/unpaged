@@ -20,7 +20,9 @@ import 'package:unpaged/features/progress/domain/reading_position.dart';
 import 'package:unpaged/features/reflow/data/reflow_store.dart';
 import 'package:unpaged/features/reflow/domain/reflow_scheduler.dart';
 import 'package:unpaged/features/search/domain/text_search.dart';
+import 'package:unpaged/features/search/presentation/search_hit_bar.dart';
 import 'package:unpaged/features/search/presentation/search_screen.dart';
+import 'package:unpaged/features/search/presentation/search_session.dart';
 import 'package:unpaged/features/settings/domain/reader_settings.dart';
 import 'package:unpaged/features/settings/presentation/reader_settings_controller.dart';
 import 'package:unpaged/features/settings/presentation/reader_settings_sheet.dart';
@@ -248,8 +250,10 @@ class _BlockListState extends ConsumerState<_BlockList> {
   /// The search hit marked in its block.
   SearchHit? _found;
 
-  /// The last search, shown again when the search is reopened.
-  String _query = '';
+  /// The last search with its hits, for stepping from match to match.
+  late final _session = SearchSession(
+    (query) => Stream.fromIterable(searchBlocks(widget.doc, query)),
+  );
 
   List<ReflowBlock> get _blocks => widget.doc.blocks;
 
@@ -262,6 +266,7 @@ class _BlockListState extends ConsumerState<_BlockList> {
 
   @override
   void dispose() {
+    _session.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -280,16 +285,25 @@ class _BlockListState extends ConsumerState<_BlockList> {
   Future<void> _search() async {
     final hit = await SearchScreen.show(
       context,
-      initialQuery: _query,
-      search: (query) {
-        _query = query;
-        return Stream.fromIterable(searchBlocks(widget.doc, query));
-      },
+      initialQuery: _session.query,
+      search: _session.run,
     );
     if (hit == null || !mounted) return;
+    _session.select(hit);
+    _show(hit);
+  }
+
+  /// Marks [hit] in its block and jumps there.
+  void _show(SearchHit? hit) {
+    if (hit == null) return;
     setState(() => _found = hit);
     _jumpTo(_blocks.indexWhere((b) => b.id == hit.blockId));
   }
+
+  void _closeSearch() => setState(() {
+    _session.close();
+    _found = null;
+  });
 
   double get _fraction => _blocks.length < 2 ? 0 : _top / (_blocks.length - 1);
 
@@ -432,17 +446,33 @@ class _BlockListState extends ConsumerState<_BlockList> {
         ],
       ),
     );
-    if (_blocks.length < 2) return list;
     int pageAt(double f) => _blocks[_indexAt(f)].page;
-    return FastScrollThumb(
-      fraction: _fraction,
-      label: (f) => '${pageAt(f)}',
-      dragLabel: (f) => l10n.pageLabel(pageAt(f)),
-      onDrag: (f) {
-        final i = _indexAt(f);
-        if (i != _start) _jumpTo(i);
-      },
-      child: list,
+    final view = _blocks.length < 2
+        ? list
+        : FastScrollThumb(
+            fraction: _fraction,
+            label: (f) => '${pageAt(f)}',
+            dragLabel: (f) => l10n.pageLabel(pageAt(f)),
+            onDrag: (f) {
+              final i = _indexAt(f);
+              if (i != _start) _jumpTo(i);
+            },
+            child: list,
+          );
+    final index = _session.index;
+    if (index == null) return view;
+    return Column(
+      children: [
+        Expanded(child: view),
+        SearchHitBar(
+          index: index,
+          count: _session.hits.length,
+          onPrevious: () => _show(_session.previous()),
+          onNext: () => _show(_session.next()),
+          onOpenList: _search,
+          onClose: _closeSearch,
+        ),
+      ],
     );
   }
 }

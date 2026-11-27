@@ -169,4 +169,38 @@ void main() {
     await settleIo(tester);
     await env.unmount(tester);
   });
+  testWidgets('the hit bar steps through the matches and wraps around', (
+    tester,
+  ) async {
+    await pumpReader(tester);
+
+    await chooseFromMenu(tester, 'Search');
+    await tester.pumpAndSettle();
+    // b5 and b50..b58: ten hits.
+    await tester.enterText(find.byType(TextField), 'paragraph 5');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Page 3'));
+    await settleIo(tester);
+    expect(find.text('1 / 10'), findsOneWidget);
+    expect(markedIn(tester, 'Paragraph 5 of the book.'), ['Paragraph 5']);
+
+    await tester.tap(find.byTooltip('Next match'));
+    await settleIo(tester);
+    expect(find.text('2 / 10'), findsOneWidget);
+    expect(markedIn(tester, 'Paragraph 50 of the book.'), ['Paragraph 5']);
+    expect(find.text('Paragraph 5 of the book.'), findsNothing);
+
+    await tester.tap(find.byTooltip('Previous match'));
+    await tester.tap(find.byTooltip('Previous match'));
+    await settleIo(tester);
+    expect(find.text('10 / 10'), findsOneWidget);
+    expect(markedIn(tester, 'Paragraph 58 of the book.'), ['Paragraph 5']);
+
+    await tester.tap(find.byTooltip('Close search'));
+    await settleIo(tester);
+    expect(find.byTooltip('Next match'), findsNothing);
+    expect(markedIn(tester, 'Paragraph 58 of the book.'), isEmpty);
+    await env.unmount(tester);
+  });
 }

@@ -152,4 +152,75 @@ void main() {
     expect(mark.rects, const [BBox(10, 20, 30, 28)]);
     await env.unmount(tester);
   });
+  testWidgets('the hit bar steps to the next and previous match', (
+    tester,
+  ) async {
+    when(() => adapter.pageTexts(any())).thenAnswer(
+      (_) => Stream.fromIterable(const [
+        PageText(page: 1, text: 'Nothing here.'),
+        PageText(page: 2, text: 'The black cat.'),
+        PageText(page: 3, text: 'A cat, another cat.'),
+      ]),
+    );
+    await pumpViewer(tester);
+    expect(find.byTooltip('Next match'), findsNothing);
+
+    await chooseFromMenu(tester, 'Search');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'cat');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await settleIo(tester);
+    await tester.tap(find.text('Page 2'));
+    await settleIo(tester);
+    expect(find.text('1 / 3'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Next match'));
+    await settleIo(tester);
+    expect(find.text('2 / 3'), findsOneWidget);
+    expect(jumps, [2, 3]);
+    verify(() => adapter.textRects(any(), page: 3, start: 2, end: 5)).called(1);
+    expect(shown.where((h) => h.id == -1).map((h) => h.page), [3]);
+
+    await tester.tap(find.byTooltip('Next match'));
+    await settleIo(tester);
+    verify(() => adapter.textRects(any(), page: 3, start: 15, end: 18))
+        .called(1);
+
+    await tester.tap(find.byTooltip('Previous match'));
+    await tester.tap(find.byTooltip('Previous match'));
+    await settleIo(tester);
+    expect(find.text('1 / 3'), findsOneWidget);
+    expect(jumps.last, 2);
+
+    await tester.tap(find.byTooltip('Close search'));
+    await settleIo(tester);
+    expect(find.byTooltip('Next match'), findsNothing);
+    expect(shown.where((h) => h.id == -1), isEmpty);
+    await env.unmount(tester);
+  });
+
+  testWidgets('tapping the position reopens the list with the last query', (
+    tester,
+  ) async {
+    await pumpViewer(tester);
+    await chooseFromMenu(tester, 'Search');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'cat');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await settleIo(tester);
+    await tester.tap(find.text('Page 2'));
+    await settleIo(tester);
+
+    await tester.tap(find.text('1 / 1'));
+    await settleIo(tester);
+
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      'cat',
+    );
+    expect(find.text('Page 2'), findsOneWidget);
+    await tester.pageBack();
+    await settleIo(tester);
+    await env.unmount(tester);
+  });
 }

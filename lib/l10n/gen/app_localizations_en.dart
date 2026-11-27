@@ -179,6 +179,20 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String searchPosition(int current, int count) {
+    return '$current / $count';
+  }
+
+  @override
+  String get searchPrevious => 'Previous match';
+
+  @override
+  String get searchNext => 'Next match';
+
+  @override
+  String get searchClose => 'Close search';
+
+  @override
   String get moreOptions => 'More options';
 
   @override
