@@ -4,7 +4,7 @@
 
 ## Ziel und Zielgruppe
 
-Unpaged ist ein Open-Source-PDF-Reader für Android. Er öffnet PDFs im Original-Layout und bietet zusätzlich einen **eBook-Modus**, der den Text wie ein EPUB neu umbricht (Reflow), damit er sich auf dem Handy bequem lesen lässt. Alles läuft komplett offline auf dem Gerät.
+Unpaged ist ein Open-Source-PDF-Reader für Android. Er öffnet PDFs im Original-Layout und bietet zusätzlich einen **eBook-Modus**, der den Text wie ein EPUB neu umbricht (Reflow), damit er sich auf dem Handy bequem lesen lässt. Daneben zeigt er Markdown-Dateien formatiert an. Alles läuft komplett offline auf dem Gerät.
 
 Zielgruppe: Leser von Fachbüchern, wissenschaftlichen Papern und technischer Dokumentation, auch mit mehrspaltigem Layout.
 
@@ -12,6 +12,7 @@ Zielgruppe: Leser von Fachbüchern, wissenschaftlichen Papern und technischer Do
 
 - PDFs öffnen und in der Original-Seitenansicht lesen
 - eBook-Modus: Offline-Reflow von PDFs mit Textebene; Tabellen, Abbildungen und Formeln als Bildausschnitt des Originals, Antippen öffnet eine Zoom-Ansicht; Umrechnung beim Import im Hintergrund, zwischengespeichert
+- Markdown-Dateien (`.md`) formatiert lesen: Überschriften, Hervorhebungen, Listen, Zitate, Code, Tabellen, Links; mit denselben Lese-Einstellungen, Lesestand und Suche (ohne Markierungen, ohne Bilder)
 - Bibliothek mit Lesestand pro Datei
 - Lese-Einstellungen: Schrift, Schriftgröße, Zeilenabstand, Themes (hell / dunkel / Sepia)
 - Markierungen und Notizen, nur in der App gespeichert, getrennt pro Ansicht (Original bzw. eBook)

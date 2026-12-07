@@ -71,6 +71,16 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
     defaultValue: const Constant(0),
   );
   @override
+  late final GeneratedColumnWithTypeConverter<BookFormat, String> format =
+      GeneratedColumn<String>(
+        'format',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: Constant(BookFormat.pdf.name),
+      ).withConverter<BookFormat>($BooksTable.$converterformat);
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     title,
@@ -78,6 +88,7 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
     importedAt,
     reflowStatus,
     reflowProgress,
+    format,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -164,6 +175,12 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
         DriftSqlType.double,
         data['${effectivePrefix}reflow_progress'],
       )!,
+      format: $BooksTable.$converterformat.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}format'],
+        )!,
+      ),
     );
   }
 
@@ -176,15 +193,20 @@ class $BooksTable extends Books with TableInfo<$BooksTable, Book> {
   $converterreflowStatus = const EnumNameConverter<ReflowStatus>(
     ReflowStatus.values,
   );
+  static JsonTypeConverter2<BookFormat, String, String> $converterformat =
+      const EnumNameConverter<BookFormat>(BookFormat.values);
 }
 
 class Book extends DataClass implements Insertable<Book> {
   final String id;
   final String title;
+
+  /// Pages of a PDF; 0 for formats without pages (Markdown).
   final int pageCount;
   final DateTime importedAt;
   final ReflowStatus reflowStatus;
   final double reflowProgress;
+  final BookFormat format;
   const Book({
     required this.id,
     required this.title,
@@ -192,6 +214,7 @@ class Book extends DataClass implements Insertable<Book> {
     required this.importedAt,
     required this.reflowStatus,
     required this.reflowProgress,
+    required this.format,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -206,6 +229,11 @@ class Book extends DataClass implements Insertable<Book> {
       );
     }
     map['reflow_progress'] = Variable<double>(reflowProgress);
+    {
+      map['format'] = Variable<String>(
+        $BooksTable.$converterformat.toSql(format),
+      );
+    }
     return map;
   }
 
@@ -217,6 +245,7 @@ class Book extends DataClass implements Insertable<Book> {
       importedAt: Value(importedAt),
       reflowStatus: Value(reflowStatus),
       reflowProgress: Value(reflowProgress),
+      format: Value(format),
     );
   }
 
@@ -234,6 +263,9 @@ class Book extends DataClass implements Insertable<Book> {
         serializer.fromJson<String>(json['reflowStatus']),
       ),
       reflowProgress: serializer.fromJson<double>(json['reflowProgress']),
+      format: $BooksTable.$converterformat.fromJson(
+        serializer.fromJson<String>(json['format']),
+      ),
     );
   }
   @override
@@ -248,6 +280,9 @@ class Book extends DataClass implements Insertable<Book> {
         $BooksTable.$converterreflowStatus.toJson(reflowStatus),
       ),
       'reflowProgress': serializer.toJson<double>(reflowProgress),
+      'format': serializer.toJson<String>(
+        $BooksTable.$converterformat.toJson(format),
+      ),
     };
   }
 
@@ -258,6 +293,7 @@ class Book extends DataClass implements Insertable<Book> {
     DateTime? importedAt,
     ReflowStatus? reflowStatus,
     double? reflowProgress,
+    BookFormat? format,
   }) => Book(
     id: id ?? this.id,
     title: title ?? this.title,
@@ -265,6 +301,7 @@ class Book extends DataClass implements Insertable<Book> {
     importedAt: importedAt ?? this.importedAt,
     reflowStatus: reflowStatus ?? this.reflowStatus,
     reflowProgress: reflowProgress ?? this.reflowProgress,
+    format: format ?? this.format,
   );
   Book copyWithCompanion(BooksCompanion data) {
     return Book(
@@ -280,6 +317,7 @@ class Book extends DataClass implements Insertable<Book> {
       reflowProgress: data.reflowProgress.present
           ? data.reflowProgress.value
           : this.reflowProgress,
+      format: data.format.present ? data.format.value : this.format,
     );
   }
 
@@ -291,7 +329,8 @@ class Book extends DataClass implements Insertable<Book> {
           ..write('pageCount: $pageCount, ')
           ..write('importedAt: $importedAt, ')
           ..write('reflowStatus: $reflowStatus, ')
-          ..write('reflowProgress: $reflowProgress')
+          ..write('reflowProgress: $reflowProgress, ')
+          ..write('format: $format')
           ..write(')'))
         .toString();
   }
@@ -304,6 +343,7 @@ class Book extends DataClass implements Insertable<Book> {
     importedAt,
     reflowStatus,
     reflowProgress,
+    format,
   );
   @override
   bool operator ==(Object other) =>
@@ -314,7 +354,8 @@ class Book extends DataClass implements Insertable<Book> {
           other.pageCount == this.pageCount &&
           other.importedAt == this.importedAt &&
           other.reflowStatus == this.reflowStatus &&
-          other.reflowProgress == this.reflowProgress);
+          other.reflowProgress == this.reflowProgress &&
+          other.format == this.format);
 }
 
 class BooksCompanion extends UpdateCompanion<Book> {
@@ -324,6 +365,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
   final Value<DateTime> importedAt;
   final Value<ReflowStatus> reflowStatus;
   final Value<double> reflowProgress;
+  final Value<BookFormat> format;
   final Value<int> rowid;
   const BooksCompanion({
     this.id = const Value.absent(),
@@ -332,6 +374,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
     this.importedAt = const Value.absent(),
     this.reflowStatus = const Value.absent(),
     this.reflowProgress = const Value.absent(),
+    this.format = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   BooksCompanion.insert({
@@ -341,6 +384,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
     required DateTime importedAt,
     this.reflowStatus = const Value.absent(),
     this.reflowProgress = const Value.absent(),
+    this.format = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        title = Value(title),
@@ -353,6 +397,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
     Expression<DateTime>? importedAt,
     Expression<String>? reflowStatus,
     Expression<double>? reflowProgress,
+    Expression<String>? format,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -362,6 +407,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
       if (importedAt != null) 'imported_at': importedAt,
       if (reflowStatus != null) 'reflow_status': reflowStatus,
       if (reflowProgress != null) 'reflow_progress': reflowProgress,
+      if (format != null) 'format': format,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -373,6 +419,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
     Value<DateTime>? importedAt,
     Value<ReflowStatus>? reflowStatus,
     Value<double>? reflowProgress,
+    Value<BookFormat>? format,
     Value<int>? rowid,
   }) {
     return BooksCompanion(
@@ -382,6 +429,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
       importedAt: importedAt ?? this.importedAt,
       reflowStatus: reflowStatus ?? this.reflowStatus,
       reflowProgress: reflowProgress ?? this.reflowProgress,
+      format: format ?? this.format,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -409,6 +457,11 @@ class BooksCompanion extends UpdateCompanion<Book> {
     if (reflowProgress.present) {
       map['reflow_progress'] = Variable<double>(reflowProgress.value);
     }
+    if (format.present) {
+      map['format'] = Variable<String>(
+        $BooksTable.$converterformat.toSql(format.value),
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -424,6 +477,7 @@ class BooksCompanion extends UpdateCompanion<Book> {
           ..write('importedAt: $importedAt, ')
           ..write('reflowStatus: $reflowStatus, ')
           ..write('reflowProgress: $reflowProgress, ')
+          ..write('format: $format, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1920,6 +1974,7 @@ typedef $$BooksTableCreateCompanionBuilder = BooksCompanion Function({
   required DateTime importedAt,
   Value<ReflowStatus> reflowStatus,
   Value<double> reflowProgress,
+  Value<BookFormat> format,
   Value<int> rowid,
 });
 typedef $$BooksTableUpdateCompanionBuilder = BooksCompanion Function({
@@ -1929,6 +1984,7 @@ typedef $$BooksTableUpdateCompanionBuilder = BooksCompanion Function({
   Value<DateTime> importedAt,
   Value<ReflowStatus> reflowStatus,
   Value<double> reflowProgress,
+  Value<BookFormat> format,
   Value<int> rowid,
 });
 
@@ -1970,6 +2026,12 @@ class $$BooksTableFilterComposer extends Composer<_$AppDatabase, $BooksTable> {
     column: $table.reflowProgress,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnWithTypeConverterFilters<BookFormat, BookFormat, String> get format =>
+      $composableBuilder(
+        column: $table.format,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
 }
 
 class $$BooksTableOrderingComposer
@@ -2010,6 +2072,11 @@ class $$BooksTableOrderingComposer
     column: $table.reflowProgress,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get format => $composableBuilder(
+    column: $table.format,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$BooksTableAnnotationComposer
@@ -2045,6 +2112,9 @@ class $$BooksTableAnnotationComposer
     column: $table.reflowProgress,
     builder: (column) => column,
   );
+
+  GeneratedColumnWithTypeConverter<BookFormat, String> get format =>
+      $composableBuilder(column: $table.format, builder: (column) => column);
 }
 
 class $$BooksTableTableManager
@@ -2081,6 +2151,7 @@ class $$BooksTableTableManager
                 Value<DateTime> importedAt = const Value.absent(),
                 Value<ReflowStatus> reflowStatus = const Value.absent(),
                 Value<double> reflowProgress = const Value.absent(),
+                Value<BookFormat> format = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BooksCompanion(
                 id: id,
@@ -2089,6 +2160,7 @@ class $$BooksTableTableManager
                 importedAt: importedAt,
                 reflowStatus: reflowStatus,
                 reflowProgress: reflowProgress,
+                format: format,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -2099,6 +2171,7 @@ class $$BooksTableTableManager
                 required DateTime importedAt,
                 Value<ReflowStatus> reflowStatus = const Value.absent(),
                 Value<double> reflowProgress = const Value.absent(),
+                Value<BookFormat> format = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BooksCompanion.insert(
                 id: id,
@@ -2107,6 +2180,7 @@ class $$BooksTableTableManager
                 importedAt: importedAt,
                 reflowStatus: reflowStatus,
                 reflowProgress: reflowProgress,
+                format: format,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

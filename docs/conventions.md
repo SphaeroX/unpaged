@@ -20,7 +20,7 @@
 ## Best Practices (projektspezifisch)
 
 - Keine Netzwerkzugriffe und keine Abhängigkeit, die Daten sendet (Offline-Pflicht).
-- Dokument-ID ist der SHA-256 der PDF; Dateien liegen unter `books/<sha256>.pdf` im App-Speicher.
+- Dokument-ID ist der SHA-256 der Datei; Dateien liegen unter `books/<sha256>.pdf` (Markdown: `books/<sha256>.md`) im App-Speicher.
 - Persistierte Reflow-Ergebnisse tragen immer die `engineVersion`; jede Änderung an der Engine-Ausgabe erhöht sie.
 - Rechenintensive Arbeit (Reflow, Rendering von Ausschnitten) nie im UI-Isolate.
 

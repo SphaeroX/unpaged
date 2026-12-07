@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:reflow_engine/reflow_engine.dart';
 import 'package:unpaged/core/database/app_database.dart';
 import 'package:unpaged/core/files/book_file_store.dart';
+import 'package:unpaged/core/files/book_format.dart';
 import 'package:unpaged/core/pdf/pdf_adapter.dart';
 import 'package:unpaged/features/reflow/data/reflow_store.dart';
 
@@ -37,7 +38,9 @@ class ReflowPipeline {
 
   /// Whether [book] has to be (re)computed: never finished, interrupted,
   /// or computed by an older engine. Failures are not retried automatically.
+  /// Only PDFs are reflowed; Markdown files are shown as they are.
   Future<bool> needsWork(Book book) async {
+    if (book.format != BookFormat.pdf) return false;
     switch (book.reflowStatus) {
       case ReflowStatus.pending:
       case ReflowStatus.running:

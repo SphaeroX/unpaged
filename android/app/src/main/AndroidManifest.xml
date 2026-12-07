@@ -24,7 +24,8 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <!-- "Open with": PDFs from file managers and other apps. -->
+            <!-- "Open with": PDFs and Markdown files from file managers and
+                 other apps. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -32,12 +33,16 @@
                 <data android:scheme="content"/>
                 <data android:scheme="file"/>
                 <data android:mimeType="application/pdf"/>
+                <data android:mimeType="text/markdown"/>
+                <data android:mimeType="text/x-markdown"/>
             </intent-filter>
-            <!-- "Share": a single PDF. -->
+            <!-- "Share": a single PDF or Markdown file. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="application/pdf"/>
+                <data android:mimeType="text/markdown"/>
+                <data android:mimeType="text/x-markdown"/>
             </intent-filter>
         </activity>
         <!-- Shares PDFs from cacheDir/shared with the app the user picks. -->

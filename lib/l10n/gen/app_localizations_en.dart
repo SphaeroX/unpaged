@@ -200,4 +200,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get linkUnavailable => 'No app found to open the link.';
+
+  @override
+  String get markdownLabel => 'Markdown';
+
+  @override
+  String get markdownOpenError => 'This Markdown file could not be opened.';
+
+  @override
+  String get markdownUnavailable => 'This Markdown file is missing or damaged.';
+
+  @override
+  String get markdownImage => 'Image';
+
+  @override
+  String get tableZoomHint => 'Tap to enlarge';
+
+  @override
+  String get documentAlreadyInLibrary =>
+      'This document is already in your library.';
+
+  @override
+  String get deleteConfirmBodyFile =>
+      'The copy of the file and all its data are removed from the app.';
 }

@@ -56,5 +56,12 @@
   "searchClose": "Suche schließen",
   "moreOptions": "Weitere Optionen",
   "gitHub": "Unpaged auf GitHub",
-  "linkUnavailable": "Keine App gefunden, die den Link öffnen kann."
+  "linkUnavailable": "Keine App gefunden, die den Link öffnen kann.",
+  "markdownLabel": "Markdown",
+  "markdownOpenError": "Diese Markdown-Datei konnte nicht geöffnet werden.",
+  "markdownUnavailable": "Diese Markdown-Datei fehlt oder ist beschädigt.",
+  "markdownImage": "Bild",
+  "tableZoomHint": "Zum Vergrößern tippen",
+  "documentAlreadyInLibrary": "Dieses Dokument ist bereits in deiner Bibliothek.",
+  "deleteConfirmBodyFile": "Die Kopie der Datei und alle zugehörigen Daten werden aus der App entfernt."
 }

@@ -44,6 +44,7 @@ Everything happens on the device. Unpaged has no network access, no analytics an
 - **eBook mode** – offline reflow of PDFs with a text layer, including two-column papers: reading order across columns, running headers and page numbers removed, hyphenation resolved, headings, lists and captions recognised.
 - **Tables, figures and formulas as images** – cut from the original page instead of being garbled into text; tap to open a zoomable view.
 - **Background preparation** – the eBook version is computed once after import and cached; progress is shown in the library.
+- **Markdown files** – `.md` files open properly formatted: headings, emphasis, lists and task lists, quotes, code blocks, tables and links, in the same font, size and theme, with search and reading progress.
 - **Library with reading progress** – continue where you stopped, in the view you used last.
 - **Reading settings** – serif (Literata), sans (Atkinson Hyperlegible) or system font, text size, line spacing, light / dark / sepia theme.
 - **Highlights and notes** – in both views, stored only inside the app; your PDF is never modified.
@@ -111,7 +112,7 @@ flutter drive --driver=tests/screenshots/driver.dart --target=tests/screenshots/
 
 | Path | Content |
 |---|---|
-| `lib/features/` | App features: library, import, viewer (original), reader (eBook), reflow, annotations, settings, share |
+| `lib/features/` | App features: library, import, viewer (original), reader (eBook), markdown, reflow, annotations, settings, share |
 | `lib/core/` | Database (drift), PDF adapter (the only place that uses pdfrx), file storage, theming, platform channels |
 | `packages/reflow_engine/` | Layout analysis as a pure Dart package |
 | `tests/` | Unit, widget, engine (snapshot), integration and screenshot tests |
@@ -133,6 +134,7 @@ Unpaged is released under the [MIT License](LICENSE).
 ### Credits
 
 - PDF rendering and text extraction: [pdfrx](https://pub.dev/packages/pdfrx) with [PDFium](https://pdfium.googlesource.com/pdfium/).
+- Markdown parsing: [markdown](https://pub.dev/packages/markdown), BSD-3-Clause.
 - GitHub mark in the app bar: [Primer Octicons](https://github.com/primer/octicons), MIT License.
 - Fonts: [Literata](https://github.com/googlefonts/literata) and [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/), SIL Open Font License 1.1.
 - The paper in the screenshots is the first three pages of H. K. Utsha, M. Muntasir, M. M. R. Adnan, *Predicting local electric field in Al<sub>x</sub>Ga<sub>1-x</sub>N p-i-n photodiodes using exciton Franz-Keldysh photocurrent spectroscopy*, [arXiv:2611.19296](https://arxiv.org/abs/2611.19296), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). All test documents and their licences are listed in [tests/reflow_engine/corpus/SOURCES.md](tests/reflow_engine/corpus/SOURCES.md).

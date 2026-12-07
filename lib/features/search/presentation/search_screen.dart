@@ -8,7 +8,12 @@ import 'package:unpaged/l10n/gen/app_localizations.dart';
 ///
 /// Returns the tapped hit, or `null` when the user goes back.
 class SearchScreen extends StatefulWidget {
-  const new({required this.search, this.initialQuery = '', super.key});
+  const new({
+    required this.search,
+    this.initialQuery = '',
+    this.hitLabel,
+    super.key,
+  });
 
   /// Runs a query; hits may arrive over time (large PDFs).
   final Stream<SearchHit> Function(String query) search;
@@ -16,13 +21,21 @@ class SearchScreen extends StatefulWidget {
   /// Query to show (and run) when the screen opens.
   final String initialQuery;
 
+  /// Title of a hit in the list; by default its page ("Page 3").
+  final String Function(SearchHit hit)? hitLabel;
+
   static Future<SearchHit?> show(
     BuildContext context, {
     required Stream<SearchHit> Function(String query) search,
     String initialQuery = '',
+    String Function(SearchHit hit)? hitLabel,
   }) => Navigator.of(context).push(
     MaterialPageRoute<SearchHit>(
-      builder: (_) => SearchScreen(search: search, initialQuery: initialQuery),
+      builder: (_) => SearchScreen(
+        search: search,
+        initialQuery: initialQuery,
+        hitLabel: hitLabel,
+      ),
     ),
   );
 
@@ -121,7 +134,9 @@ class _SearchScreenState extends State<SearchScreen> {
                 itemBuilder: (context, i) {
                   final hit = hits[i];
                   return ListTile(
-                    title: Text(l10n.pageLabel(hit.page)),
+                    title: Text(
+                      widget.hitLabel?.call(hit) ?? l10n.pageLabel(hit.page),
+                    ),
                     subtitle: _SnippetText(hit.snippet),
                     onTap: () => Navigator.of(context).pop(hit),
                   );

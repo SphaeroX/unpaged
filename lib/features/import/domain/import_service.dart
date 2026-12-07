@@ -1,11 +1,14 @@
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:unpaged/core/database/app_database.dart';
 import 'package:unpaged/core/files/book_file_store.dart';
+import 'package:unpaged/core/files/book_format.dart';
 import 'package:unpaged/core/files/pdf_source.dart';
 import 'package:unpaged/core/pdf/pdf_adapter.dart';
+import 'package:unpaged/features/markdown/domain/markdown_document.dart';
 import 'package:unpaged/features/reflow/data/reflow_store.dart';
 
 sealed class ImportResult {
@@ -23,11 +26,15 @@ class ImportDuplicate extends ImportResult {
 }
 
 class ImportFailure extends ImportResult {
-  const new(this.reason);
+  const new(this.reason, {this.format = BookFormat.pdf});
   final String reason;
+
+  /// What the file was taken for (files of unknown kind count as PDFs).
+  final BookFormat format;
 }
 
-/// Copies PDFs into the app, deduplicated by SHA-256, and removes them.
+/// Copies PDFs and Markdown files into the app, deduplicated by SHA-256,
+/// and removes them.
 class ImportService {
   new({
     required this.db,
@@ -44,6 +51,47 @@ class ImportService {
   final BookFileStore store;
   final PdfAdapter adapter;
   final DateTime Function() _clock;
+
+  /// Imports [source] as what its file name says it is; anything that is
+  /// not named like a Markdown file is treated as a PDF.
+  Future<ImportResult> importFile(PdfSource source) =>
+      BookFormat.fromFileName(source.name) == BookFormat.markdown
+      ? importMarkdown(source)
+      : importPdf(source);
+
+  /// Markdown files need no preparation: the copy is shown as it is.
+  Future<ImportResult> importMarkdown(PdfSource source) async {
+    const format = BookFormat.markdown;
+    final Uint8List bytes;
+    try {
+      bytes = await source.readBytes();
+    } on Object catch (e) {
+      return ImportFailure('unreadable: $e', format: format);
+    }
+    if (!_looksLikeText(bytes)) {
+      return const ImportFailure('not a text file', format: format);
+    }
+
+    final id = sha256.convert(bytes).toString();
+    final existing = await db.bookById(id);
+    if (existing != null) return ImportDuplicate(existing);
+
+    await store.write(id, bytes, format);
+    await db
+        .into(db.books)
+        .insert(
+          BooksCompanion.insert(
+            id: id,
+            title: titleFromFileName(source.name),
+            pageCount: 0,
+            importedAt: _clock(),
+            format: const Value(format),
+            reflowStatus: const Value(ReflowStatus.done),
+            reflowProgress: const Value(1),
+          ),
+        );
+    return ImportSuccess((await db.bookById(id))!);
+  }
 
   Future<ImportResult> importPdf(PdfSource source) async {
     final Uint8List bytes;
@@ -95,9 +143,16 @@ class ImportService {
     return head.contains('%PDF');
   }
 
-  /// `My_Paper-v2.pdf` → `My Paper-v2`.
+  /// Text without NUL bytes (which only binary files have) and with more
+  /// than blanks in it.
+  static bool _looksLikeText(Uint8List bytes) =>
+      !bytes.take(8192).contains(0) && decodeMarkdown(bytes).trim().isNotEmpty;
+
+  /// `My_Paper-v2.pdf` → `My Paper-v2`; Markdown extensions go as well.
   static String titleFromFileName(String name) {
-    final base = name.replaceAll(RegExp(r'\.pdf$', caseSensitive: false), '');
+    final base = BookFormat.fromFileName(name) == null
+        ? name
+        : name.substring(0, name.lastIndexOf('.'));
     final title = base.replaceAll('_', ' ').trim();
     return title.isEmpty ? name : title;
   }

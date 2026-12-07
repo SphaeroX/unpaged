@@ -439,6 +439,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No app found to open the link.'**
   String get linkUnavailable;
+
+  /// Shown in the library instead of a page count for Markdown files
+  ///
+  /// In en, this message translates to:
+  /// **'Markdown'**
+  String get markdownLabel;
+
+  /// No description provided for @markdownOpenError.
+  ///
+  /// In en, this message translates to:
+  /// **'This Markdown file could not be opened.'**
+  String get markdownOpenError;
+
+  /// No description provided for @markdownUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This Markdown file is missing or damaged.'**
+  String get markdownUnavailable;
+
+  /// Stands in for an image without description; images in Markdown files are not loaded
+  ///
+  /// In en, this message translates to:
+  /// **'Image'**
+  String get markdownImage;
+
+  /// Under a Markdown table that is scaled down to fit the screen
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to enlarge'**
+  String get tableZoomHint;
+
+  /// No description provided for @documentAlreadyInLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'This document is already in your library.'**
+  String get documentAlreadyInLibrary;
+
+  /// No description provided for @deleteConfirmBodyFile.
+  ///
+  /// In en, this message translates to:
+  /// **'The copy of the file and all its data are removed from the app.'**
+  String get deleteConfirmBodyFile;
 }
 
 class _AppLocalizationsDelegate

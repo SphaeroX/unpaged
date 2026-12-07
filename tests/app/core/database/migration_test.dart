@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
 import 'package:unpaged/core/database/app_database.dart';
+import 'package:unpaged/core/files/book_format.dart';
 
 /// A database file as written by schema version 1 (Task 05).
 sqlite.Database _version1() {
@@ -50,5 +51,15 @@ void main() {
 
     expect((await db.select(db.preferences).get()).single.value, 'dark');
     expect(await db.select(db.readingPositions).get(), isEmpty);
+  });
+
+  test('upgrading to version 5 marks existing books as PDFs', () async {
+    final db = AppDatabase(NativeDatabase.opened(_version1()));
+    addTearDown(db.close);
+
+    final book = (await db.select(db.books).get()).single;
+    expect(book.format, BookFormat.pdf);
+    expect(book.title, 'Paper');
+    expect(db.schemaVersion, greaterThanOrEqualTo(5));
   });
 }

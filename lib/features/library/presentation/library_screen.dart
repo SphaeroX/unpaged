@@ -4,11 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:unpaged/core/database/app_database.dart';
 import 'package:unpaged/core/files/book_file_store.dart';
+import 'package:unpaged/core/files/book_format.dart';
 import 'package:unpaged/core/files/pdf_picker.dart';
 import 'package:unpaged/core/files/pdf_source.dart';
 import 'package:unpaged/core/platform/incoming_pdf_channel.dart';
 import 'package:unpaged/core/widgets/app_bar_actions.dart';
 import 'package:unpaged/features/import/domain/import_service.dart';
+import 'package:unpaged/features/markdown/presentation/markdown_screen.dart';
 import 'package:unpaged/features/progress/data/reading_position_repository.dart';
 import 'package:unpaged/features/progress/domain/reading_position.dart';
 import 'package:unpaged/features/reader/presentation/reader_screen.dart';
@@ -20,7 +22,8 @@ final booksProvider = StreamProvider<List<Book>>(
   (ref) => ref.watch(databaseProvider).watchBooks(),
 );
 
-/// Start screen: imported books, import button, delete.
+/// Start screen: imported books (PDFs and Markdown files), import button,
+/// delete.
 class LibraryScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -53,25 +56,43 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 
   Future<void> _import(PdfSource source) async {
-    final result = await ref.read(importServiceProvider).importPdf(source);
+    final result = await ref.read(importServiceProvider).importFile(source);
     if (!mounted) return;
     final l10n = AppLocalizations.of(context);
+    void say(String message) =>
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
     switch (result) {
       case ImportSuccess(:final book):
-        ref.read(reflowSchedulerProvider).enqueue(book.id);
+        // Only PDFs are prepared for the eBook view.
+        if (book.format == BookFormat.pdf) {
+          ref.read(reflowSchedulerProvider).enqueue(book.id);
+        }
         await _open(book);
       case ImportDuplicate(:final book):
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(l10n.alreadyInLibrary)));
+        say(
+          book.format == BookFormat.pdf
+              ? l10n.alreadyInLibrary
+              : l10n.documentAlreadyInLibrary,
+        );
         await _open(book);
-      case ImportFailure():
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(l10n.pdfOpenError)));
+      case ImportFailure(:final format):
+        say(
+          format == BookFormat.pdf ? l10n.pdfOpenError : l10n.markdownOpenError,
+        );
     }
   }
 
   /// Continues where reading stopped, in the view used last.
   Future<void> _open(Book book) async {
+    if (book.format == BookFormat.markdown) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => MarkdownScreen(bookId: book.id, title: book.title),
+        ),
+      );
+      return;
+    }
     final path = ref.read(bookFileStoreProvider).fileFor(book.id).path;
     final last = await ref
         .read(readingPositionRepositoryProvider)
@@ -102,7 +123,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(l10n.deleteConfirmTitle(book.title)),
-        content: Text(l10n.deleteConfirmBody),
+        content: Text(
+          book.format == BookFormat.pdf
+              ? l10n.deleteConfirmBody
+              : l10n.deleteConfirmBodyFile,
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -147,7 +172,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 itemBuilder: (context, i) {
                   final book = books[i];
                   return ListTile(
-                    leading: const Icon(Icons.picture_as_pdf_outlined),
+                    leading: Icon(
+                      book.format == BookFormat.pdf
+                          ? Icons.picture_as_pdf_outlined
+                          : Icons.article_outlined,
+                    ),
                     title: Text(book.title),
                     subtitle: _BookStatus(
                       book: book,
@@ -182,19 +211,23 @@ class _BookStatus extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final read = progress;
+    // A Markdown file has no pages and needs no eBook preparation.
+    final markdown = book.format == BookFormat.markdown;
+    final kind = markdown ? l10n.markdownLabel : l10n.pageCount(book.pageCount);
     final pages = read == null
-        ? l10n.pageCount(book.pageCount)
-        : '${l10n.pageCount(book.pageCount)} · '
-              '${l10n.readProgress((read * 100).round())}';
-    final status = switch (book.reflowStatus) {
-      ReflowStatus.running => l10n.reflowRunning(
-        (book.reflowProgress * 100).round(),
-      ),
-      ReflowStatus.failed => l10n.reflowFailed,
-      ReflowStatus.noText => l10n.reflowNoText,
-      ReflowStatus.pending || ReflowStatus.done => null,
-    };
-    final running = book.reflowStatus == ReflowStatus.running;
+        ? kind
+        : '$kind · ${l10n.readProgress((read * 100).round())}';
+    final status = markdown
+        ? null
+        : switch (book.reflowStatus) {
+            ReflowStatus.running => l10n.reflowRunning(
+              (book.reflowProgress * 100).round(),
+            ),
+            ReflowStatus.failed => l10n.reflowFailed,
+            ReflowStatus.noText => l10n.reflowNoText,
+            ReflowStatus.pending || ReflowStatus.done => null,
+          };
+    final running = !markdown && book.reflowStatus == ReflowStatus.running;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,

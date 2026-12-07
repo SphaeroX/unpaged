@@ -50,6 +50,8 @@ Unit-, Widget- und Engine-Tests laufen auf dem Host ohne Gerät. Integrationstes
 
 - Abhängigkeiten werden über Riverpod-Provider ersetzt (`provider.overrideWithValue(mock)`), nie über globale Variablen.
 - mocktail-Stubs greifen nur, wenn die Zahl der benannten Argumente exakt passt: Stubs von `PdfAdapter.pageView` listen alle benannten Parameter (auch `controller: any(named: 'controller')`). Bekommt eine Adapter-Methode einen neuen Parameter, müssen alle Stubs ihn aufnehmen.
+- Formatierter Text (`Text.rich`, z. B. im Markdown-Bildschirm): `find.text` findet ihn über seinen reinen Text; den Stil eines Teilstücks liest man aus dem Span-Baum, einen Link löst man über den `TapGestureRecognizer` seines Spans aus (Hilfen `_styleOf`/`_tapLink` in `tests/app/features/markdown/markdown_screen_test.dart`).
+- Layout auf Handybreite (Umbruch, Überlauf, Tabellen als Bild): `tester.view.physicalSize` auf z. B. 412 × 900 bei `devicePixelRatio` 1 setzen und Lage/Größe mit `tester.getRect` prüfen (Beispiel `tests/app/features/markdown/markdown_layout_test.dart`). Liegt die Mitte eines breiten Widgets außerhalb des Bildschirms, mit `tester.dragFrom` an einem sichtbaren Punkt ziehen.
 - Aktionen der App-Leiste liegen im ⋮-Menü: in Tests `await chooseFromMenu(tester, 'Label')` (`tests/app/helpers/menu.dart`; Integrationstests importieren ihn von dort, Screenshots mit `menuTooltip: l10n.moreOptions`).
 - Der echte pdfrx-Adapter wird auf dem Host gegen echte PDFs getestet; PDFium wird beim ersten `flutter test` automatisch als Native Asset geladen. Initialisierung im Test: `setUpAll(() => pdfrxInitialize(tmpPath: Directory.systemTemp.path))`.
 - Integrationstests binden Test-PDFs inline (Base64) ein, damit keine Test-Assets ins App-Bundle gelangen.

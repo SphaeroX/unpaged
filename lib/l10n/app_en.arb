@@ -114,5 +114,21 @@
   "searchClose": "Close search",
   "moreOptions": "More options",
   "gitHub": "Unpaged on GitHub",
-  "linkUnavailable": "No app found to open the link."
+  "linkUnavailable": "No app found to open the link.",
+  "markdownLabel": "Markdown",
+  "@markdownLabel": {
+    "description": "Shown in the library instead of a page count for Markdown files"
+  },
+  "markdownOpenError": "This Markdown file could not be opened.",
+  "markdownUnavailable": "This Markdown file is missing or damaged.",
+  "markdownImage": "Image",
+  "@markdownImage": {
+    "description": "Stands in for an image without description; images in Markdown files are not loaded"
+  },
+  "tableZoomHint": "Tap to enlarge",
+  "@tableZoomHint": {
+    "description": "Under a Markdown table that is scaled down to fit the screen"
+  },
+  "documentAlreadyInLibrary": "This document is already in your library.",
+  "deleteConfirmBodyFile": "The copy of the file and all its data are removed from the app."
 }

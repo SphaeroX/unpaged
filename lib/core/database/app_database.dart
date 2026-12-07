@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show StreamProviderFamily;
+import 'package:unpaged/core/files/book_format.dart';
 import 'package:unpaged/features/annotations/domain/annotation.dart';
 import 'package:unpaged/features/progress/domain/reading_position.dart';
 
@@ -10,16 +11,20 @@ part 'app_database.g.dart';
 /// State of the background reflow computation of a book.
 enum ReflowStatus { pending, running, done, failed, noText }
 
-/// Imported books. The id is the SHA-256 of the PDF bytes.
+/// Imported books. The id is the SHA-256 of the file's bytes.
 class Books extends Table {
   TextColumn get id => text()();
   TextColumn get title => text()();
+
+  /// Pages of a PDF; 0 for formats without pages (Markdown).
   IntColumn get pageCount => integer()();
   DateTimeColumn get importedAt => dateTime()();
   TextColumn get reflowStatus => textEnum<ReflowStatus>().withDefault(
     Constant(ReflowStatus.pending.name),
   )();
   RealColumn get reflowProgress => real().withDefault(const Constant(0))();
+  TextColumn get format =>
+      textEnum<BookFormat>().withDefault(Constant(BookFormat.pdf.name))();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -75,7 +80,7 @@ class AppDatabase extends _$AppDatabase {
   new defaults() : super(driftDatabase(name: 'unpaged'));
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -85,6 +90,7 @@ class AppDatabase extends _$AppDatabase {
       if (from < 2) await m.createTable(preferences);
       if (from < 3) await m.createTable(readingPositions);
       if (from < 4) await m.createTable(annotations);
+      if (from < 5) await m.addColumn(books, books.format);
     },
   );
 
