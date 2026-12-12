@@ -11,6 +11,7 @@ import 'package:unpaged/core/database/app_database.dart';
 import 'package:unpaged/core/files/book_file_store.dart';
 import 'package:unpaged/core/widgets/app_bar_actions.dart';
 import 'package:unpaged/core/widgets/fast_scroll_thumb.dart';
+import 'package:unpaged/core/widgets/image_zoom_screen.dart';
 import 'package:unpaged/features/annotations/data/annotation_repository.dart';
 import 'package:unpaged/features/annotations/domain/annotation.dart';
 import 'package:unpaged/features/annotations/domain/reanchor.dart';
@@ -671,57 +672,11 @@ class _Crop extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: InkWell(
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => _ZoomScreen(file: file)),
+          MaterialPageRoute<void>(
+            builder: (_) => ImageZoomScreen(image: FileImage(file)),
+          ),
         ),
         child: image,
-      ),
-    );
-  }
-}
-
-/// Full-screen crop with pinch zoom and double-tap to toggle zoom.
-class _ZoomScreen extends StatefulWidget {
-  const new({required this.file});
-
-  final File file;
-
-  @override
-  State<_ZoomScreen> createState() => _ZoomScreenState();
-}
-
-class _ZoomScreenState extends State<_ZoomScreen> {
-  final _controller = TransformationController();
-  TapDownDetails? _doubleTap;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _toggleZoom() {
-    if (_controller.value != Matrix4.identity()) {
-      _controller.value = Matrix4.identity();
-      return;
-    }
-    final p = _doubleTap?.localPosition ?? Offset.zero;
-    _controller.value = Matrix4.identity()
-      ..translateByDouble(-p.dx * 1.5, -p.dy * 1.5, 0, 1)
-      ..scaleByDouble(2.5, 2.5, 1, 1);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(),
-      body: GestureDetector(
-        onDoubleTapDown: (d) => _doubleTap = d,
-        onDoubleTap: _toggleZoom,
-        child: InteractiveViewer(
-          transformationController: _controller,
-          maxScale: 8,
-          child: Center(child: Image.file(widget.file)),
-        ),
       ),
     );
   }

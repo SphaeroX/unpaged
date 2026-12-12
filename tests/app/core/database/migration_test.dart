@@ -62,4 +62,14 @@ void main() {
     expect(book.title, 'Paper');
     expect(db.schemaVersion, greaterThanOrEqualTo(5));
   });
+
+  test('upgrading to version 6 adds an empty author', () async {
+    final db = AppDatabase(NativeDatabase.opened(_version1()));
+    addTearDown(db.close);
+
+    final book = (await db.select(db.books).get()).single;
+    expect(book.author, isNull);
+    expect(book.title, 'Paper');
+    expect(db.schemaVersion, greaterThanOrEqualTo(6));
+  });
 }

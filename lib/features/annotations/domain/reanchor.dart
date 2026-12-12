@@ -70,8 +70,16 @@ Anchor anchorFromSelection({
 ///    candidate; the one whose surrounding text matches the stored
 ///    prefix/suffix best wins.
 /// 3. No occurrence → `null` (the highlight is orphaned, not deleted).
-Anchor? reanchor(ReflowDocument doc, Anchor anchor) {
-  final block = doc.blocks.where((b) => b.id == anchor.blockId).firstOrNull;
+Anchor? reanchor(ReflowDocument doc, Anchor anchor) => reanchorInBlocks([
+  for (final b in doc.blocks) (id: b.id, text: b.text),
+], anchor);
+
+/// [reanchor] over any blocks with an id and a text (eBook books).
+Anchor? reanchorInBlocks(
+  List<({String id, String text})> blocks,
+  Anchor anchor,
+) {
+  final block = blocks.where((b) => b.id == anchor.blockId).firstOrNull;
   if (block != null &&
       anchor.end <= block.text.length &&
       block.text.substring(anchor.start, anchor.end) == anchor.quote) {
@@ -81,7 +89,7 @@ Anchor? reanchor(ReflowDocument doc, Anchor anchor) {
 
   Anchor? best;
   var bestScore = -1;
-  for (final b in doc.blocks) {
+  for (final b in blocks) {
     var index = b.text.indexOf(anchor.quote);
     while (index != -1) {
       final before = b.text.substring(0, index);

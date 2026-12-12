@@ -1,7 +1,11 @@
 /// The kinds of documents the library holds.
 enum BookFormat {
   pdf('pdf', ['pdf']),
-  markdown('md', ['md', 'markdown', 'mdown', 'mkd']);
+  markdown('md', ['md', 'markdown', 'mdown', 'mkd']),
+  epub('epub', ['epub']),
+
+  /// Mobipocket and Kindle books (MOBI 6 and KF8/AZW3).
+  mobi('mobi', ['mobi', 'azw3', 'azw', 'prc']);
 
   new(this.extension, this.extensions);
 
@@ -10,6 +14,9 @@ enum BookFormat {
 
   /// File name extensions (lower case) that stand for this format.
   final List<String> extensions;
+
+  /// Books read in the eBook reader (`EbookScreen`).
+  bool get isEbook => this == epub || this == mobi;
 
   /// The format of a file called [name], judged by its extension; `null`
   /// if the app does not know it.

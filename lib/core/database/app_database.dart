@@ -16,7 +16,7 @@ class Books extends Table {
   TextColumn get id => text()();
   TextColumn get title => text()();
 
-  /// Pages of a PDF; 0 for formats without pages (Markdown).
+  /// Pages of a PDF; 0 for formats without pages (Markdown, eBooks).
   IntColumn get pageCount => integer()();
   DateTimeColumn get importedAt => dateTime()();
   TextColumn get reflowStatus => textEnum<ReflowStatus>().withDefault(
@@ -25,6 +25,9 @@ class Books extends Table {
   RealColumn get reflowProgress => real().withDefault(const Constant(0))();
   TextColumn get format =>
       textEnum<BookFormat>().withDefault(Constant(BookFormat.pdf.name))();
+
+  /// From the metadata of EPUB and MOBI books; `null` for other formats.
+  TextColumn get author => text().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -80,7 +83,7 @@ class AppDatabase extends _$AppDatabase {
   new defaults() : super(driftDatabase(name: 'unpaged'));
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -91,6 +94,7 @@ class AppDatabase extends _$AppDatabase {
       if (from < 3) await m.createTable(readingPositions);
       if (from < 4) await m.createTable(annotations);
       if (from < 5) await m.addColumn(books, books.format);
+      if (from < 6) await m.addColumn(books, books.author);
     },
   );
 

@@ -481,6 +481,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The copy of the file and all its data are removed from the app.'**
   String get deleteConfirmBodyFile;
+
+  /// Shown in the library instead of a page count for EPUB books
+  ///
+  /// In en, this message translates to:
+  /// **'EPUB'**
+  String get epubLabel;
+
+  /// Shown in the library instead of a page count for Kindle/Mobipocket books
+  ///
+  /// In en, this message translates to:
+  /// **'MOBI'**
+  String get mobiLabel;
+
+  /// No description provided for @ebookOpenError.
+  ///
+  /// In en, this message translates to:
+  /// **'This eBook could not be opened.'**
+  String get ebookOpenError;
+
+  /// No description provided for @ebookDrmError.
+  ///
+  /// In en, this message translates to:
+  /// **'This eBook is copy-protected (DRM) and cannot be opened.'**
+  String get ebookDrmError;
+
+  /// No description provided for @ebookUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This eBook is missing or damaged.'**
+  String get ebookUnavailable;
+
+  /// Menu entry and title of the table of contents of an eBook
+  ///
+  /// In en, this message translates to:
+  /// **'Contents'**
+  String get tableOfContents;
+
+  /// No description provided for @noTableOfContents.
+  ///
+  /// In en, this message translates to:
+  /// **'This book has no table of contents.'**
+  String get noTableOfContents;
 }
 
 class _AppLocalizationsDelegate

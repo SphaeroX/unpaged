@@ -8,6 +8,8 @@ import 'package:unpaged/core/files/book_file_store.dart';
 import 'package:unpaged/core/files/book_format.dart';
 import 'package:unpaged/core/files/pdf_source.dart';
 import 'package:unpaged/core/pdf/pdf_adapter.dart';
+import 'package:unpaged/features/ebook/domain/ebook_document.dart';
+import 'package:unpaged/features/ebook/domain/ebook_parser.dart';
 import 'package:unpaged/features/markdown/domain/markdown_document.dart';
 import 'package:unpaged/features/reflow/data/reflow_store.dart';
 
@@ -26,23 +28,28 @@ class ImportDuplicate extends ImportResult {
 }
 
 class ImportFailure extends ImportResult {
-  const new(this.reason, {this.format = BookFormat.pdf});
+  const new(this.reason, {this.format = BookFormat.pdf, this.drm = false});
   final String reason;
 
   /// What the file was taken for (files of unknown kind count as PDFs).
   final BookFormat format;
+
+  /// The eBook is copy-protected and can never be opened.
+  final bool drm;
 }
 
-/// Copies PDFs and Markdown files into the app, deduplicated by SHA-256,
-/// and removes them.
+/// Copies PDFs, Markdown files and eBooks (EPUB, MOBI) into the app,
+/// deduplicated by SHA-256, and removes them.
 class ImportService {
   new({
     required this.db,
     required this.store,
     required this.adapter,
     this.reflowStore,
+    EbookParser? parseEbook,
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+  }) : _clock = clock ?? DateTime.now,
+       _parseEbook = parseEbook ?? parseEbookInBackground;
 
   /// Cached reflow results, removed together with the book.
   final ReflowStore? reflowStore;
@@ -51,13 +58,59 @@ class ImportService {
   final BookFileStore store;
   final PdfAdapter adapter;
   final DateTime Function() _clock;
+  final EbookParser _parseEbook;
 
   /// Imports [source] as what its file name says it is; anything that is
-  /// not named like a Markdown file is treated as a PDF.
+  /// not named like a Markdown file or an eBook is treated as a PDF.
   Future<ImportResult> importFile(PdfSource source) =>
-      BookFormat.fromFileName(source.name) == BookFormat.markdown
-      ? importMarkdown(source)
-      : importPdf(source);
+      switch (BookFormat.fromFileName(source.name)) {
+        BookFormat.markdown => importMarkdown(source),
+        final format? when format.isEbook => importEbook(source, format),
+        _ => importPdf(source),
+      };
+
+  /// eBooks are read once to check them and to take title and author from
+  /// their metadata; they need no further preparation.
+  Future<ImportResult> importEbook(PdfSource source, BookFormat format) async {
+    final Uint8List bytes;
+    try {
+      bytes = await source.readBytes();
+    } on Object catch (e) {
+      return ImportFailure('unreadable: $e', format: format);
+    }
+    final id = sha256.convert(bytes).toString();
+    final existing = await db.bookById(id);
+    if (existing != null) return ImportDuplicate(existing);
+
+    final EbookDocument doc;
+    try {
+      doc = await _parseEbook(bytes, format);
+    } on EbookFormatException catch (e) {
+      return ImportFailure(e.reason, format: format, drm: e.drm);
+    } on Object catch (e) {
+      return ImportFailure('unreadable: $e', format: format);
+    }
+
+    await store.write(id, bytes, format);
+    final title = doc.title?.trim();
+    await db
+        .into(db.books)
+        .insert(
+          BooksCompanion.insert(
+            id: id,
+            title: title == null || title.isEmpty
+                ? titleFromFileName(source.name)
+                : title,
+            author: Value(doc.author),
+            pageCount: 0,
+            importedAt: _clock(),
+            format: Value(format),
+            reflowStatus: const Value(ReflowStatus.done),
+            reflowProgress: const Value(1),
+          ),
+        );
+    return ImportSuccess((await db.bookById(id))!);
+  }
 
   /// Markdown files need no preparation: the copy is shown as it is.
   Future<ImportResult> importMarkdown(PdfSource source) async {
@@ -148,7 +201,8 @@ class ImportService {
   static bool _looksLikeText(Uint8List bytes) =>
       !bytes.take(8192).contains(0) && decodeMarkdown(bytes).trim().isNotEmpty;
 
-  /// `My_Paper-v2.pdf` → `My Paper-v2`; Markdown extensions go as well.
+  /// `My_Paper-v2.pdf` → `My Paper-v2`; Markdown and eBook extensions go
+  /// as well.
   static String titleFromFileName(String name) {
     final base = BookFormat.fromFileName(name) == null
         ? name
@@ -164,5 +218,6 @@ final importServiceProvider = Provider<ImportService>(
     store: ref.watch(bookFileStoreProvider),
     adapter: ref.watch(pdfAdapterProvider),
     reflowStore: ref.watch(reflowStoreProvider),
+    parseEbook: ref.watch(ebookParserProvider),
   ),
 );

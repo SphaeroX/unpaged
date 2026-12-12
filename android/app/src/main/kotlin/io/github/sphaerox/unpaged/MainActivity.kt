@@ -10,7 +10,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
 /**
- * Receives PDFs and Markdown files via "Open with" (ACTION_VIEW) and
+ * Receives PDFs, Markdown files and eBooks via "Open with" (ACTION_VIEW) and
  * "Share" (ACTION_SEND),
  * copies them into the cache and reports the copy to Dart
  * (see lib/core/platform/incoming_pdf_channel.dart).
@@ -65,7 +65,13 @@ class MainActivity : FlutterActivity() {
     /** Dart tells the formats apart by the extension of the name. */
     private fun defaultName(intent: Intent?): String {
         val type = intent?.type ?: intent?.data?.let(contentResolver::getType)
-        return if (type?.contains("markdown") == true) "shared.md" else "shared.pdf"
+        return when {
+            type == null -> "shared.pdf"
+            type.contains("markdown") -> "shared.md"
+            type.contains("epub") -> "shared.epub"
+            type.contains("mobipocket") || type.contains("amazon") -> "shared.mobi"
+            else -> "shared.pdf"
+        }
     }
 
     @Suppress("DEPRECATION")

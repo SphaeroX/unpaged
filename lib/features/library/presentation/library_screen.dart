@@ -9,6 +9,7 @@ import 'package:unpaged/core/files/pdf_picker.dart';
 import 'package:unpaged/core/files/pdf_source.dart';
 import 'package:unpaged/core/platform/incoming_pdf_channel.dart';
 import 'package:unpaged/core/widgets/app_bar_actions.dart';
+import 'package:unpaged/features/ebook/presentation/ebook_screen.dart';
 import 'package:unpaged/features/import/domain/import_service.dart';
 import 'package:unpaged/features/markdown/presentation/markdown_screen.dart';
 import 'package:unpaged/features/progress/data/reading_position_repository.dart';
@@ -22,8 +23,8 @@ final booksProvider = StreamProvider<List<Book>>(
   (ref) => ref.watch(databaseProvider).watchBooks(),
 );
 
-/// Start screen: imported books (PDFs and Markdown files), import button,
-/// delete.
+/// Start screen: imported books (PDFs, Markdown files and eBooks), import
+/// button, delete.
 class LibraryScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
@@ -76,10 +77,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
               : l10n.documentAlreadyInLibrary,
         );
         await _open(book);
-      case ImportFailure(:final format):
-        say(
-          format == BookFormat.pdf ? l10n.pdfOpenError : l10n.markdownOpenError,
-        );
+      case ImportFailure(:final format, :final drm):
+        say(switch (format) {
+          BookFormat.pdf => l10n.pdfOpenError,
+          BookFormat.markdown => l10n.markdownOpenError,
+          BookFormat.epub ||
+          BookFormat.mobi => drm ? l10n.ebookDrmError : l10n.ebookOpenError,
+        });
     }
   }
 
@@ -89,6 +93,18 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => MarkdownScreen(bookId: book.id, title: book.title),
+        ),
+      );
+      return;
+    }
+    if (book.format.isEbook) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => EbookScreen(
+            bookId: book.id,
+            title: book.title,
+            format: book.format,
+          ),
         ),
       );
       return;
@@ -172,11 +188,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 itemBuilder: (context, i) {
                   final book = books[i];
                   return ListTile(
-                    leading: Icon(
-                      book.format == BookFormat.pdf
-                          ? Icons.picture_as_pdf_outlined
-                          : Icons.article_outlined,
-                    ),
+                    leading: Icon(switch (book.format) {
+                      BookFormat.pdf => Icons.picture_as_pdf_outlined,
+                      BookFormat.markdown => Icons.article_outlined,
+                      BookFormat.epub ||
+                      BookFormat.mobi => Icons.menu_book_outlined,
+                    }),
                     title: Text(book.title),
                     subtitle: _BookStatus(
                       book: book,
@@ -198,7 +215,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   }
 }
 
-/// Page count plus the state of the eBook preparation.
+/// Page count (or author and format) plus the state of the eBook
+/// preparation.
 class _BookStatus extends StatelessWidget {
   const new({required this.book, this.progress});
 
@@ -211,9 +229,14 @@ class _BookStatus extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final read = progress;
-    // A Markdown file has no pages and needs no eBook preparation.
-    final markdown = book.format == BookFormat.markdown;
-    final kind = markdown ? l10n.markdownLabel : l10n.pageCount(book.pageCount);
+    // Markdown files and eBooks have no pages and need no preparation.
+    final markdown = book.format != BookFormat.pdf;
+    final kind = switch (book.format) {
+      BookFormat.pdf => l10n.pageCount(book.pageCount),
+      BookFormat.markdown => l10n.markdownLabel,
+      BookFormat.epub => [?book.author, l10n.epubLabel].join(' · '),
+      BookFormat.mobi => [?book.author, l10n.mobiLabel].join(' · '),
+    };
     final pages = read == null
         ? kind
         : '$kind · ${l10n.readProgress((read * 100).round())}';

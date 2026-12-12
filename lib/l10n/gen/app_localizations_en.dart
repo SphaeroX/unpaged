@@ -223,4 +223,26 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deleteConfirmBodyFile =>
       'The copy of the file and all its data are removed from the app.';
+
+  @override
+  String get epubLabel => 'EPUB';
+
+  @override
+  String get mobiLabel => 'MOBI';
+
+  @override
+  String get ebookOpenError => 'This eBook could not be opened.';
+
+  @override
+  String get ebookDrmError =>
+      'This eBook is copy-protected (DRM) and cannot be opened.';
+
+  @override
+  String get ebookUnavailable => 'This eBook is missing or damaged.';
+
+  @override
+  String get tableOfContents => 'Contents';
+
+  @override
+  String get noTableOfContents => 'This book has no table of contents.';
 }

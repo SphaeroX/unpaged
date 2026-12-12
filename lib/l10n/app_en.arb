@@ -130,5 +130,15 @@
     "description": "Under a Markdown table that is scaled down to fit the screen"
   },
   "documentAlreadyInLibrary": "This document is already in your library.",
-  "deleteConfirmBodyFile": "The copy of the file and all its data are removed from the app."
+  "deleteConfirmBodyFile": "The copy of the file and all its data are removed from the app.",
+  "epubLabel": "EPUB",
+  "@epubLabel": {"description": "Shown in the library instead of a page count for EPUB books"},
+  "mobiLabel": "MOBI",
+  "@mobiLabel": {"description": "Shown in the library instead of a page count for Kindle/Mobipocket books"},
+  "ebookOpenError": "This eBook could not be opened.",
+  "ebookDrmError": "This eBook is copy-protected (DRM) and cannot be opened.",
+  "ebookUnavailable": "This eBook is missing or damaged.",
+  "tableOfContents": "Contents",
+  "@tableOfContents": {"description": "Menu entry and title of the table of contents of an eBook"},
+  "noTableOfContents": "This book has no table of contents."
 }

@@ -63,5 +63,12 @@
   "markdownImage": "Bild",
   "tableZoomHint": "Zum Vergrößern tippen",
   "documentAlreadyInLibrary": "Dieses Dokument ist bereits in deiner Bibliothek.",
-  "deleteConfirmBodyFile": "Die Kopie der Datei und alle zugehörigen Daten werden aus der App entfernt."
+  "deleteConfirmBodyFile": "Die Kopie der Datei und alle zugehörigen Daten werden aus der App entfernt.",
+  "epubLabel": "EPUB",
+  "mobiLabel": "MOBI",
+  "ebookOpenError": "Dieses eBook konnte nicht geöffnet werden.",
+  "ebookDrmError": "Dieses eBook ist kopiergeschützt (DRM) und kann nicht geöffnet werden.",
+  "ebookUnavailable": "Dieses eBook fehlt oder ist beschädigt.",
+  "tableOfContents": "Inhaltsverzeichnis",
+  "noTableOfContents": "Dieses Buch hat kein Inhaltsverzeichnis."
 }

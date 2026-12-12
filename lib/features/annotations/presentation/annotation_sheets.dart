@@ -134,11 +134,13 @@ class _AnnotationSheetState extends State<_AnnotationSheet> {
   }
 }
 
-/// List of a book's highlights; tapping one calls [onOpen].
+/// List of a book's highlights; tapping one calls [onOpen]. [location]
+/// names where a highlight is (default: its page).
 Future<void> showAnnotationList(
   BuildContext context,
   List<Annotation> annotations, {
   required void Function(Annotation) onOpen,
+  String Function(Annotation)? location,
 }) => showModalBottomSheet<void>(
   context: context,
   showDragHandle: true,
@@ -165,7 +167,7 @@ Future<void> showAnnotationList(
                 if (a.orphaned)
                   l10n.orphanedHighlight
                 else
-                  l10n.pageLabel(a.page),
+                  location?.call(a) ?? l10n.pageLabel(a.page),
                 ?a.note,
               ].join(' · '),
               maxLines: 2,

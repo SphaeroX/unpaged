@@ -368,6 +368,37 @@ class MarkdownBullet extends StatelessWidget {
   );
 }
 
+/// The style of a run of inline text on top of the surrounding style:
+/// emphasis, links, inline code; [size] is the surrounding font size.
+TextStyle markdownInlineStyle(
+  MdInline inline,
+  ColorScheme scheme,
+  double size,
+) {
+  final link = inline.link;
+  final decorations = [
+    if (inline.strike) TextDecoration.lineThrough,
+    if (link != null) TextDecoration.underline,
+  ];
+  return TextStyle(
+    fontWeight: inline.bold ? FontWeight.w700 : null,
+    fontStyle: inline.italic || inline.image ? FontStyle.italic : null,
+    decoration: switch (decorations) {
+      [] => null,
+      [final single] => single,
+      _ => TextDecoration.combine(decorations),
+    },
+    color: link != null
+        ? scheme.primary
+        : inline.image
+        ? scheme.onSurfaceVariant
+        : null,
+    fontFamily: inline.code ? MarkdownStyle.monospace : null,
+    fontSize: inline.code ? size * 0.88 : null,
+    backgroundColor: inline.code ? scheme.surfaceContainerHighest : null,
+  );
+}
+
 /// Formatted inline text; links can be tapped.
 class MarkdownText extends StatefulWidget {
   const new(
@@ -416,27 +447,7 @@ class _MarkdownTextState extends State<MarkdownText> {
     final size = base.fontSize!;
     InlineSpan span(MdInline inline) {
       final link = inline.link;
-      final decorations = [
-        if (inline.strike) TextDecoration.lineThrough,
-        if (link != null) TextDecoration.underline,
-      ];
-      final text = TextStyle(
-        fontWeight: inline.bold ? FontWeight.w700 : null,
-        fontStyle: inline.italic || inline.image ? FontStyle.italic : null,
-        decoration: switch (decorations) {
-          [] => null,
-          [final single] => single,
-          _ => TextDecoration.combine(decorations),
-        },
-        color: link != null
-            ? scheme.primary
-            : inline.image
-            ? scheme.onSurfaceVariant
-            : null,
-        fontFamily: inline.code ? MarkdownStyle.monospace : null,
-        fontSize: inline.code ? size * 0.88 : null,
-        backgroundColor: inline.code ? scheme.surfaceContainerHighest : null,
-      );
+      final text = markdownInlineStyle(inline, scheme, size);
       final recognizer = link == null ? null : _tap(link);
       if (!inline.image) {
         return TextSpan(text: inline.text, style: text, recognizer: recognizer);
