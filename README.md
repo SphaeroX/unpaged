@@ -16,6 +16,8 @@ Fully offline · open source (MIT) · no accounts, no tracking
 
 PDFs are made for paper. On a phone that means tiny fonts, two columns and endless zooming and panning. Unpaged opens every PDF in its original layout and, for PDFs with a text layer, also offers an **eBook mode**: the text is reflowed like an EPUB, in your font, size and theme. Tables, figures and formulas stay exactly as they were, as crisp crops of the original page that you can tap to zoom.
 
+Unpaged also reads EPUB, MOBI and AZW3 eBooks and Markdown files, and has an experimental speed-reading mode that flashes one word at a time.
+
 Everything happens on the device. Unpaged has no network access, no analytics and no crash reporter.
 
 ## Demo
@@ -46,6 +48,7 @@ Everything happens on the device. Unpaged has no network access, no analytics an
 - **Background preparation** – the eBook version is computed once after import and cached; progress is shown in the library.
 - **Markdown files** – `.md` files open properly formatted: headings, emphasis, lists and task lists, quotes, code blocks, tables and links, in the same font, size and theme, with search and reading progress.
 - **eBooks** – EPUB, MOBI and AZW3 books without DRM open with their formatting, pictures (tap to zoom), links and table of contents; title and author come from the book. Search, highlights, notes and reading progress work as in eBook mode.
+- **Speed reading (experimental)** – RSVP: words appear one after another at the same spot, with a red anchor letter slightly left of the middle (the optimal recognition point), so your eyes don't have to move along the line. Read the whole book, from the current position or just a selection, at 100–1000 words per minute. Turn it on under Reading settings → Experimental.
 - **Library with reading progress** – continue where you stopped, in the view you used last.
 - **Reading settings** – serif (Literata), sans (Atkinson Hyperlegible) or system font, text size, line spacing, light / dark / sepia theme.
 - **Highlights and notes** – in both views, stored only inside the app; your PDF is never modified.
@@ -113,7 +116,7 @@ flutter drive --driver=tests/screenshots/driver.dart --target=tests/screenshots/
 
 | Path | Content |
 |---|---|
-| `lib/features/` | App features: library, import, viewer (original), reader (eBook), markdown, ebook (EPUB/MOBI), reflow, annotations, settings, share |
+| `lib/features/` | App features: library, import, viewer (original), reader (eBook), markdown, ebook (EPUB/MOBI), rsvp (speed reading), reflow, annotations, settings, share |
 | `lib/core/` | Database (drift), PDF adapter (the only place that uses pdfrx), file storage, theming, platform channels |
 | `packages/reflow_engine/` | Layout analysis as a pure Dart package |
 | `tests/` | Unit, widget, engine (snapshot), integration and screenshot tests |

@@ -2,7 +2,7 @@ PDFs are made for paper. On a phone that means tiny text, two columns and endles
 
 Unpaged opens every PDF in its original layout. For PDFs with a text layer it also offers an eBook mode: the text is reflowed like an eBook, in your font, your text size and your theme. Tables, figures and formulas stay exactly as they were, as sharp crops of the original page that you can tap to zoom.
 
-Made for scientific papers, textbooks and technical documentation, including two-column layouts.
+Made for scientific papers, textbooks and technical documentation, including two-column layouts. Unpaged also opens EPUB, MOBI and AZW3 eBooks and Markdown files.
 
 <b>eBook mode</b>
 • Reflows PDFs with a text layer completely offline
@@ -15,6 +15,18 @@ Made for scientific papers, textbooks and technical documentation, including two
 <b>Original view</b>
 • The PDF exactly as published, with smooth zooming
 • Switch between original and eBook with one tap
+
+<b>Speed reading (experimental)</b>
+• RSVP: words appear one after another at exactly the same spot, so your eyes don't have to move along the line
+• A red anchor letter slightly left of the middle of each word marks the point where you recognise it fastest
+• Read the whole book, from the current position or just the text you selected
+• 100 to 1000 words per minute, longer pauses after sentences
+• Turn it on under Reading settings → Experimental
+
+<b>eBooks and Markdown</b>
+• EPUB, MOBI and AZW3 books without DRM, with formatting, pictures, links and table of contents
+• Markdown files with headings, lists, quotes, code blocks, tables and links
+• Same reading settings, search, highlights and reading progress as for PDFs
 
 <b>Find your way</b>
 • Search the whole document in both views, tap a hit to jump there

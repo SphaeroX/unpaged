@@ -2,7 +2,7 @@ PDFs sind für Papier gemacht. Am Handy heißt das: winzige Schrift, zwei Spalte
 
 Unpaged öffnet jede PDF im Original-Layout. PDFs mit Textebene kannst du zusätzlich im eBook-Modus lesen: Der Text wird wie in einem eBook neu umbrochen, in deiner Schrift, deiner Schriftgröße und deinem Farbschema. Tabellen, Abbildungen und Formeln bleiben genau wie im Original, als scharfer Ausschnitt der Seite, den du zum Zoomen antippen kannst.
 
-Gemacht für wissenschaftliche Paper, Fachbücher und technische Dokumentation, auch mit zweispaltigem Layout.
+Gemacht für wissenschaftliche Paper, Fachbücher und technische Dokumentation, auch mit zweispaltigem Layout. Unpaged öffnet außerdem eBooks im Format EPUB, MOBI und AZW3 sowie Markdown-Dateien.
 
 <b>eBook-Modus</b>
 • Bricht PDFs mit Textebene komplett offline neu um
@@ -15,6 +15,18 @@ Gemacht für wissenschaftliche Paper, Fachbücher und technische Dokumentation, 
 <b>Original-Ansicht</b>
 • Die PDF genau wie veröffentlicht, mit flüssigem Zoom
 • Mit einem Tipp zwischen Original und eBook wechseln
+
+<b>Schnelllesen (experimentell)</b>
+• RSVP: Die Wörter erscheinen nacheinander an genau derselben Stelle, deine Augen müssen nicht mehr die Zeile entlangwandern
+• Ein roter Ankerbuchstabe leicht links der Wortmitte markiert den Punkt, an dem du das Wort am schnellsten erfasst
+• Das ganze Buch, ab der aktuellen Stelle oder nur den markierten Text lesen
+• 100 bis 1000 Wörter pro Minute, längere Pausen nach Satzenden
+• Einschalten unter Lese-Einstellungen → Experimentell
+
+<b>eBooks und Markdown</b>
+• EPUB-, MOBI- und AZW3-Bücher ohne DRM, mit Formatierung, Bildern, Links und Inhaltsverzeichnis
+• Markdown-Dateien mit Überschriften, Listen, Zitaten, Code-Blöcken, Tabellen und Links
+• Dieselben Lese-Einstellungen, Suche, Markierungen und derselbe Lesestand wie bei PDFs
 
 <b>Schnell zurechtfinden</b>
 • Im ganzen Dokument suchen, in beiden Ansichten, Treffer antippen springt hin
