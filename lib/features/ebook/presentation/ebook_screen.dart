@@ -20,6 +20,7 @@ import 'package:unpaged/features/ebook/presentation/ebook_block_view.dart';
 import 'package:unpaged/features/markdown/presentation/markdown_view.dart';
 import 'package:unpaged/features/progress/data/reading_position_repository.dart';
 import 'package:unpaged/features/progress/domain/reading_position.dart';
+import 'package:unpaged/features/rsvp/presentation/speed_read_entries.dart';
 import 'package:unpaged/features/search/domain/text_search.dart';
 import 'package:unpaged/features/search/presentation/search_hit_bar.dart';
 import 'package:unpaged/features/search/presentation/search_screen.dart';
@@ -108,6 +109,13 @@ class EbookScreen extends ConsumerWidget {
     );
   }
 
+  /// The texts of the blocks from [from] on; pictures, tables and rules
+  /// have none.
+  static List<String> _texts(EbookDocument? doc, int from) => [
+    for (final b in doc?.blocks.skip(from) ?? const <EbookBlock>[])
+      if (b.hasText) b.text,
+  ];
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -140,6 +148,13 @@ class EbookScreen extends ConsumerWidget {
             label: l10n.readingSettings,
             onSelected: () => ReaderSettingsSheet.show(context),
           ),
+          ...speedReadEntries(
+            context,
+            ref,
+            title: title,
+            fromHere: () => _texts(doc.value, actions.top),
+            fromStart: () => _texts(doc.value, 0),
+          ),
         ]),
       ),
       body: switch ((doc, saved)) {
@@ -170,6 +185,9 @@ class EbookScreen extends ConsumerWidget {
 class _Actions {
   VoidCallback? search;
   VoidCallback? contents;
+
+  /// Index of the block at the top, for speed reading from there.
+  int top = 0;
 }
 
 class _BlockList extends ConsumerStatefulWidget {
@@ -216,6 +234,7 @@ class _BlockListState extends ConsumerState<_BlockList> {
   @override
   void initState() {
     super.initState();
+    widget.actions.top = _start;
     unawaited(_reanchorHighlights());
   }
 
@@ -438,6 +457,7 @@ class _BlockListState extends ConsumerState<_BlockList> {
   }
 
   void _save(int index) {
+    widget.actions.top = index;
     unawaited(
       ref
           .read(readingPositionRepositoryProvider)
@@ -457,8 +477,9 @@ class _BlockListState extends ConsumerState<_BlockList> {
     int index,
     MarkdownStyle style,
     List<Annotation> highlights,
-    Color foundColor,
-  ) {
+    Color foundColor, {
+    required bool speedReading,
+  }) {
     final block = _blocks[index];
     final id = ebookBlockId(index);
     final mine = [
@@ -487,6 +508,13 @@ class _BlockListState extends ConsumerState<_BlockList> {
           onLink: _openLink,
           onHighlight: (selection, {required note}) =>
               unawaited(_highlight(index, selection, note: note)),
+          onSpeedRead: speedReading
+              ? (text) => openSpeedReading(
+                  context,
+                  title: widget.title,
+                  texts: [text],
+                )
+              : null,
           onTapOffset: (offset) {
             for (final a in mine) {
               if (offset >= a.start && offset < a.end) {
@@ -517,6 +545,7 @@ class _BlockListState extends ConsumerState<_BlockList> {
         const <Annotation>[];
     final foundColor = Theme.of(context).colorScheme.tertiary
         .withValues(alpha: 0.4);
+    final speedReading = watchSpeedReading(ref);
     final start = _start;
     // Two slivers around a centre: the list starts at [start] without
     // measuring the (variable) heights of the blocks before it.
@@ -529,8 +558,13 @@ class _BlockListState extends ConsumerState<_BlockList> {
         slivers: [
           SliverList(
             delegate: SliverChildBuilderDelegate(
-              (context, i) =>
-                  _item(start - 1 - i, style, highlights, foundColor),
+              (context, i) => _item(
+                start - 1 - i,
+                style,
+                highlights,
+                foundColor,
+                speedReading: speedReading,
+              ),
               childCount: start,
             ),
           ),
@@ -539,7 +573,13 @@ class _BlockListState extends ConsumerState<_BlockList> {
             padding: const EdgeInsets.only(top: 16, bottom: 32),
             sliver: SliverList(
               delegate: SliverChildBuilderDelegate(
-                (context, i) => _item(start + i, style, highlights, foundColor),
+                (context, i) => _item(
+                  start + i,
+                  style,
+                  highlights,
+                  foundColor,
+                  speedReading: speedReading,
+                ),
                 childCount: _blocks.length - start,
               ),
             ),

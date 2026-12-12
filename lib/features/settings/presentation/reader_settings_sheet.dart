@@ -1,11 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:unpaged/features/settings/domain/experimental_settings.dart';
 import 'package:unpaged/features/settings/domain/reader_settings.dart';
+import 'package:unpaged/features/settings/presentation/experimental_settings_controller.dart';
 import 'package:unpaged/features/settings/presentation/reader_settings_controller.dart';
 import 'package:unpaged/l10n/gen/app_localizations.dart';
 
-/// Bottom sheet with font, size, line spacing and theme; changes show
-/// immediately in the reader behind it.
+/// Bottom sheet with font, size, line spacing and theme, plus the
+/// experimental features; changes show immediately in the reader behind
+/// it.
 class ReaderSettingsSheet extends ConsumerWidget {
   const new({super.key});
 
@@ -22,6 +25,9 @@ class ReaderSettingsSheet extends ConsumerWidget {
         ref.watch(readerSettingsProvider).value ?? ReaderSettings.defaults;
     void update(ReaderSettings Function(ReaderSettings) change) =>
         ref.read(readerSettingsProvider.notifier).change(change);
+    final experimental =
+        ref.watch(experimentalSettingsProvider).value ??
+        ExperimentalSettings.defaults;
 
     Widget stepper({
       required String label,
@@ -48,7 +54,7 @@ class ReaderSettingsSheet extends ConsumerWidget {
     );
 
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -113,6 +119,17 @@ class ReaderSettingsSheet extends ConsumerWidget {
               selected: {settings.theme},
               onSelectionChanged: (s) =>
                   update((x) => x.copyWith(theme: s.first)),
+            ),
+            const SizedBox(height: 16),
+            Text(l10n.experimental),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.speedReading),
+              subtitle: Text(l10n.speedReadingHint),
+              value: experimental.speedReading,
+              onChanged: (on) => ref
+                  .read(experimentalSettingsProvider.notifier)
+                  .change((x) => x.copyWith(speedReading: on)),
             ),
           ],
         ),

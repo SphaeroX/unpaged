@@ -523,6 +523,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This book has no table of contents.'**
   String get noTableOfContents;
+
+  /// Heading of the experimental features in the reading settings
+  ///
+  /// In en, this message translates to:
+  /// **'Experimental'**
+  String get experimental;
+
+  /// Switch for the experimental speed reading: words shown one at a time at the same spot
+  ///
+  /// In en, this message translates to:
+  /// **'Speed reading (RSVP)'**
+  String get speedReading;
+
+  /// No description provided for @speedReadingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Shows one word at a time at the same spot. The red letter is where your eye rests.'**
+  String get speedReadingHint;
+
+  /// Menu entry and text selection action that open speed reading
+  ///
+  /// In en, this message translates to:
+  /// **'Speed read'**
+  String get speedRead;
+
+  /// Speed read from the top of the screen to the end
+  ///
+  /// In en, this message translates to:
+  /// **'From here'**
+  String get speedReadFromHere;
+
+  /// Speed read the whole book or document
+  ///
+  /// In en, this message translates to:
+  /// **'From the beginning'**
+  String get speedReadFromStart;
+
+  /// No description provided for @speedReadSelectionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'To read only part of the text, select it and choose Speed read.'**
+  String get speedReadSelectionHint;
+
+  /// No description provided for @speedReadNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no text to read here.'**
+  String get speedReadNothing;
+
+  /// Reading speed of speed reading, words per minute
+  ///
+  /// In en, this message translates to:
+  /// **'{wpm} wpm'**
+  String wordsPerMinute(int wpm);
+
+  /// Which word of how many speed reading shows
+  ///
+  /// In en, this message translates to:
+  /// **'{current} / {total}'**
+  String wordPosition(int current, int total);
+
+  /// No description provided for @play.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get play;
+
+  /// No description provided for @pause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get pause;
+
+  /// No description provided for @previousWord.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous word'**
+  String get previousWord;
+
+  /// No description provided for @nextWord.
+  ///
+  /// In en, this message translates to:
+  /// **'Next word'**
+  String get nextWord;
+
+  /// No description provided for @slower.
+  ///
+  /// In en, this message translates to:
+  /// **'Slower'**
+  String get slower;
+
+  /// No description provided for @faster.
+  ///
+  /// In en, this message translates to:
+  /// **'Faster'**
+  String get faster;
 }
 
 class _AppLocalizationsDelegate

@@ -249,4 +249,58 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get noTableOfContents => 'Dieses Buch hat kein Inhaltsverzeichnis.';
+
+  @override
+  String get experimental => 'Experimentell';
+
+  @override
+  String get speedReading => 'Schnelllesen (RSVP)';
+
+  @override
+  String get speedReadingHint =>
+      'Zeigt ein Wort nach dem anderen an derselben Stelle. Der rote Buchstabe ist der Ankerpunkt für das Auge.';
+
+  @override
+  String get speedRead => 'Schnelllesen';
+
+  @override
+  String get speedReadFromHere => 'Ab hier';
+
+  @override
+  String get speedReadFromStart => 'Von Anfang an';
+
+  @override
+  String get speedReadSelectionHint =>
+      'Um nur einen Teil zu lesen, den Text markieren und „Schnelllesen“ wählen.';
+
+  @override
+  String get speedReadNothing => 'Hier gibt es keinen Text zum Lesen.';
+
+  @override
+  String wordsPerMinute(int wpm) {
+    return '$wpm Wörter/min';
+  }
+
+  @override
+  String wordPosition(int current, int total) {
+    return '$current / $total';
+  }
+
+  @override
+  String get play => 'Abspielen';
+
+  @override
+  String get pause => 'Pause';
+
+  @override
+  String get previousWord => 'Wort zurück';
+
+  @override
+  String get nextWord => 'Wort vor';
+
+  @override
+  String get slower => 'Langsamer';
+
+  @override
+  String get faster => 'Schneller';
 }

@@ -70,5 +70,21 @@
   "ebookDrmError": "Dieses eBook ist kopiergeschützt (DRM) und kann nicht geöffnet werden.",
   "ebookUnavailable": "Dieses eBook fehlt oder ist beschädigt.",
   "tableOfContents": "Inhaltsverzeichnis",
-  "noTableOfContents": "Dieses Buch hat kein Inhaltsverzeichnis."
+  "noTableOfContents": "Dieses Buch hat kein Inhaltsverzeichnis.",
+  "experimental": "Experimentell",
+  "speedReading": "Schnelllesen (RSVP)",
+  "speedReadingHint": "Zeigt ein Wort nach dem anderen an derselben Stelle. Der rote Buchstabe ist der Ankerpunkt für das Auge.",
+  "speedRead": "Schnelllesen",
+  "speedReadFromHere": "Ab hier",
+  "speedReadFromStart": "Von Anfang an",
+  "speedReadSelectionHint": "Um nur einen Teil zu lesen, den Text markieren und „Schnelllesen“ wählen.",
+  "speedReadNothing": "Hier gibt es keinen Text zum Lesen.",
+  "wordsPerMinute": "{wpm} Wörter/min",
+  "wordPosition": "{current} / {total}",
+  "play": "Abspielen",
+  "pause": "Pause",
+  "previousWord": "Wort zurück",
+  "nextWord": "Wort vor",
+  "slower": "Langsamer",
+  "faster": "Schneller"
 }

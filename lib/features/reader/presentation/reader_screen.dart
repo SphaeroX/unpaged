@@ -20,6 +20,7 @@ import 'package:unpaged/features/progress/data/reading_position_repository.dart'
 import 'package:unpaged/features/progress/domain/reading_position.dart';
 import 'package:unpaged/features/reflow/data/reflow_store.dart';
 import 'package:unpaged/features/reflow/domain/reflow_scheduler.dart';
+import 'package:unpaged/features/rsvp/presentation/speed_read_entries.dart';
 import 'package:unpaged/features/search/domain/text_search.dart';
 import 'package:unpaged/features/search/presentation/search_hit_bar.dart';
 import 'package:unpaged/features/search/presentation/search_screen.dart';
@@ -84,6 +85,12 @@ class ReaderScreen extends ConsumerWidget {
     ref.read(reflowSchedulerProvider).enqueue(bookId);
   }
 
+  /// The texts of the blocks from [from] on; regions have none.
+  static List<String> _texts(ReflowDocument? doc, int from) => [
+    for (final b in doc?.blocks.skip(from) ?? const <ReflowBlock>[])
+      if (!b.type.isRegion) b.text,
+  ];
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -135,6 +142,13 @@ class ReaderScreen extends ConsumerWidget {
             label: l10n.readingSettings,
             onSelected: () => ReaderSettingsSheet.show(context),
           ),
+          ...speedReadEntries(
+            context,
+            ref,
+            title: title,
+            fromHere: () => _texts(doc.value, current.index),
+            fromStart: () => _texts(doc.value, 0),
+          ),
           MenuEntry(
             icon: Icons.picture_as_pdf_outlined,
             label: l10n.switchToOriginal,
@@ -161,6 +175,7 @@ class ReaderScreen extends ConsumerWidget {
         (AsyncData(value: final doc?), AsyncData(value: final position)) =>
           _BlockList(
             bookId: bookId,
+            title: title,
             doc: doc,
             current: current,
             initialIndex: initialBlockId != null
@@ -192,6 +207,9 @@ class ReaderScreen extends ConsumerWidget {
 /// the block list provides once the document is shown.
 class _CurrentBlock {
   int? page;
+
+  /// Index of the block at the top, for speed reading from there.
+  int index = 0;
   VoidCallback? search;
 }
 
@@ -222,12 +240,14 @@ class _Unavailable extends StatelessWidget {
 class _BlockList extends ConsumerStatefulWidget {
   const new({
     required this.bookId,
+    required this.title,
     required this.doc,
     required this.current,
     required this.initialIndex,
   });
 
   final String bookId;
+  final String title;
   final ReflowDocument doc;
   final _CurrentBlock current;
   final int initialIndex;
@@ -261,7 +281,9 @@ class _BlockListState extends ConsumerState<_BlockList> {
   @override
   void initState() {
     super.initState();
-    widget.current.page = pageOfBlock(widget.doc, widget.initialIndex);
+    widget.current
+      ..page = pageOfBlock(widget.doc, widget.initialIndex)
+      ..index = _start;
     unawaited(_reanchorHighlights());
   }
 
@@ -377,7 +399,9 @@ class _BlockListState extends ConsumerState<_BlockList> {
 
   void _save(int index) {
     final block = _blocks[index];
-    widget.current.page = block.page;
+    widget.current
+      ..page = block.page
+      ..index = index;
     unawaited(
       ref
           .read(readingPositionRepositoryProvider)
@@ -408,6 +432,7 @@ class _BlockListState extends ConsumerState<_BlockList> {
           : _TextBlock(
               block: block,
               bookId: widget.bookId,
+              title: widget.title,
               engineVersion: widget.doc.engineVersion,
               found: _found?.blockId == block.id ? _found?.match : null,
             ),
@@ -482,12 +507,14 @@ class _TextBlock extends ConsumerWidget {
   const new({
     required this.block,
     required this.bookId,
+    required this.title,
     required this.engineVersion,
     this.found,
   });
 
   final ReflowBlock block;
   final String bookId;
+  final String title;
   final int engineVersion;
 
   /// A search hit in this block, marked until the next search.
@@ -592,6 +619,7 @@ class _TextBlock extends ConsumerWidget {
       _ => (body, EdgeInsets.only(bottom: size * 0.7)),
     };
     final l10n = AppLocalizations.of(context);
+    final speedReading = watchSpeedReading(ref);
     final all =
         ref.watch(_ebookHighlightsProvider(bookId)).value ??
         const <Annotation>[];
@@ -643,6 +671,13 @@ class _TextBlock extends ConsumerWidget {
                   state.hideToolbar();
                   unawaited(_highlight(context, ref, selection, note: true));
                 },
+              ),
+              ...speedReadSelectionItems(
+                context,
+                enabled: speedReading,
+                title: title,
+                selected: selection.textInside(state.textEditingValue.text),
+                hideToolbar: state.hideToolbar,
               ),
               ...state.contextMenuButtonItems,
             ],

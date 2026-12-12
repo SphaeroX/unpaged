@@ -12,6 +12,7 @@ import 'package:unpaged/features/markdown/domain/markdown_search.dart';
 import 'package:unpaged/features/markdown/presentation/markdown_view.dart';
 import 'package:unpaged/features/progress/data/reading_position_repository.dart';
 import 'package:unpaged/features/progress/domain/reading_position.dart';
+import 'package:unpaged/features/rsvp/presentation/speed_read_entries.dart';
 import 'package:unpaged/features/search/presentation/search_screen.dart';
 import 'package:unpaged/features/settings/domain/reader_settings.dart';
 import 'package:unpaged/features/settings/presentation/reader_settings_controller.dart';
@@ -47,6 +48,11 @@ class MarkdownScreen extends ConsumerWidget {
   final String bookId;
   final String title;
 
+  /// The texts of the blocks from [from] on.
+  static List<String> _texts(MarkdownDocument? doc, int from) => [
+    for (final b in doc?.blocks.skip(from) ?? const <MdBlock>[]) blockText(b),
+  ];
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
@@ -66,6 +72,13 @@ class MarkdownScreen extends ConsumerWidget {
             icon: Icons.text_fields,
             label: l10n.readingSettings,
             onSelected: () => ReaderSettingsSheet.show(context),
+          ),
+          ...speedReadEntries(
+            context,
+            ref,
+            title: title,
+            fromHere: () => _texts(doc.value, actions.top),
+            fromStart: () => _texts(doc.value, 0),
           ),
         ]),
       ),
@@ -93,6 +106,9 @@ class MarkdownScreen extends ConsumerWidget {
 /// What the app bar needs from the block list once the document is shown.
 class _Actions {
   VoidCallback? search;
+
+  /// Index of the block at the top, for speed reading from there.
+  int top = 0;
 }
 
 class _BlockList extends ConsumerStatefulWidget {
@@ -126,7 +142,16 @@ class _BlockListState extends ConsumerState<_BlockList> {
   /// The last search, shown again when the search is reopened.
   String _query = '';
 
+  /// The selected text, for speed reading it.
+  String _selected = '';
+
   List<MdBlock> get _blocks => widget.doc.blocks;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.actions.top = _start;
+  }
 
   @override
   void dispose() {
@@ -211,6 +236,7 @@ class _BlockListState extends ConsumerState<_BlockList> {
   }
 
   void _save(int index) {
+    widget.actions.top = index;
     unawaited(
       ref
           .read(readingPositionRepositoryProvider)
@@ -243,9 +269,26 @@ class _BlockListState extends ConsumerState<_BlockList> {
         ref.watch(readerSettingsProvider).value ?? ReaderSettings.defaults;
     final style = MarkdownStyle.of(context, settings);
     final start = _start;
+    final speedReading = watchSpeedReading(ref);
     // Two slivers around a centre: the list starts at [start] without
     // measuring the (variable) heights of the blocks before it.
     return SelectionArea(
+      onSelectionChanged: (content) => _selected = content?.plainText ?? '',
+      contextMenuBuilder: (context, state) =>
+          AdaptiveTextSelectionToolbar.buttonItems(
+            anchors: state.contextMenuAnchors,
+            // App actions first: Android hides trailing items behind ⋮.
+            buttonItems: [
+              ...speedReadSelectionItems(
+                context,
+                enabled: speedReading,
+                title: widget.title,
+                selected: _selected,
+                hideToolbar: state.hideToolbar,
+              ),
+              ...state.contextMenuButtonItems,
+            ],
+          ),
       child: NotificationListener<ScrollEndNotification>(
         onNotification: _onScrollEnd,
         child: CustomScrollView(

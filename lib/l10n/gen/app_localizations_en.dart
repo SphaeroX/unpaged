@@ -245,4 +245,58 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get noTableOfContents => 'This book has no table of contents.';
+
+  @override
+  String get experimental => 'Experimental';
+
+  @override
+  String get speedReading => 'Speed reading (RSVP)';
+
+  @override
+  String get speedReadingHint =>
+      'Shows one word at a time at the same spot. The red letter is where your eye rests.';
+
+  @override
+  String get speedRead => 'Speed read';
+
+  @override
+  String get speedReadFromHere => 'From here';
+
+  @override
+  String get speedReadFromStart => 'From the beginning';
+
+  @override
+  String get speedReadSelectionHint =>
+      'To read only part of the text, select it and choose Speed read.';
+
+  @override
+  String get speedReadNothing => 'There is no text to read here.';
+
+  @override
+  String wordsPerMinute(int wpm) {
+    return '$wpm wpm';
+  }
+
+  @override
+  String wordPosition(int current, int total) {
+    return '$current / $total';
+  }
+
+  @override
+  String get play => 'Play';
+
+  @override
+  String get pause => 'Pause';
+
+  @override
+  String get previousWord => 'Previous word';
+
+  @override
+  String get nextWord => 'Next word';
+
+  @override
+  String get slower => 'Slower';
+
+  @override
+  String get faster => 'Faster';
 }

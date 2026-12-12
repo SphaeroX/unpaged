@@ -140,5 +140,34 @@
   "ebookUnavailable": "This eBook is missing or damaged.",
   "tableOfContents": "Contents",
   "@tableOfContents": {"description": "Menu entry and title of the table of contents of an eBook"},
-  "noTableOfContents": "This book has no table of contents."
+  "noTableOfContents": "This book has no table of contents.",
+  "experimental": "Experimental",
+  "@experimental": {"description": "Heading of the experimental features in the reading settings"},
+  "speedReading": "Speed reading (RSVP)",
+  "@speedReading": {"description": "Switch for the experimental speed reading: words shown one at a time at the same spot"},
+  "speedReadingHint": "Shows one word at a time at the same spot. The red letter is where your eye rests.",
+  "speedRead": "Speed read",
+  "@speedRead": {"description": "Menu entry and text selection action that open speed reading"},
+  "speedReadFromHere": "From here",
+  "@speedReadFromHere": {"description": "Speed read from the top of the screen to the end"},
+  "speedReadFromStart": "From the beginning",
+  "@speedReadFromStart": {"description": "Speed read the whole book or document"},
+  "speedReadSelectionHint": "To read only part of the text, select it and choose Speed read.",
+  "speedReadNothing": "There is no text to read here.",
+  "wordsPerMinute": "{wpm} wpm",
+  "@wordsPerMinute": {
+    "description": "Reading speed of speed reading, words per minute",
+    "placeholders": {"wpm": {"type": "int"}}
+  },
+  "wordPosition": "{current} / {total}",
+  "@wordPosition": {
+    "description": "Which word of how many speed reading shows",
+    "placeholders": {"current": {"type": "int"}, "total": {"type": "int"}}
+  },
+  "play": "Play",
+  "pause": "Pause",
+  "previousWord": "Previous word",
+  "nextWord": "Next word",
+  "slower": "Slower",
+  "faster": "Faster"
 }

@@ -18,6 +18,7 @@ class EbookTextActions {
     required this.onLink,
     required this.onHighlight,
     required this.onTapOffset,
+    this.onSpeedRead,
   });
 
   /// A link was tapped.
@@ -29,6 +30,10 @@ class EbookTextActions {
 
   /// The text was tapped at this offset (to open a highlight there).
   final ValueChanged<int> onTapOffset;
+
+  /// "Speed read" was chosen for this selected text; `null` hides the
+  /// action (speed reading switched off).
+  final ValueChanged<String>? onSpeedRead;
 }
 
 /// One block of an eBook: selectable text with highlights, a picture, a
@@ -272,6 +277,14 @@ class _MarkedTextState extends State<_MarkedText> {
                   widget.actions.onHighlight(selection, note: true);
                 },
               ),
+              if (widget.actions.onSpeedRead case final read?)
+                ContextMenuButtonItem(
+                  label: l10n.speedRead,
+                  onPressed: () {
+                    state.hideToolbar();
+                    read(selection.textInside(state.textEditingValue.text));
+                  },
+                ),
             ],
             ...state.contextMenuButtonItems,
           ],
