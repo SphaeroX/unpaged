@@ -22,12 +22,12 @@ Everything happens on the device. Unpaged has no network access, no analytics an
 
 ## Demo
 
-<!-- 23-second launch video recorded from the release build. Click the image to play it. -->
+<!-- 37-second launch video recorded on an Android emulator. Click the image to play it. -->
 
 <div align="center">
-<a href="docs/media/unpaged-demo.mp4"><img src="docs/media/unpaged-demo.jpg" alt="Unpaged demo video: open a PDF, switch to eBook mode with one tap, figures stay crisp" width="720"></a>
+<a href="docs/media/unpaged-demo.mp4"><img src="docs/media/unpaged-demo.jpg" alt="Unpaged demo video: open a PDF, switch to eBook mode with one tap, search, read EPUB and Markdown, speed reading" width="720"></a>
 
-▶ [Watch the 23-second demo](docs/media/unpaged-demo.mp4) · [on YouTube](https://youtu.be/anXLioqkv5c)
+▶ [Watch the 37-second demo](docs/media/unpaged-demo.mp4) · [on YouTube](https://youtu.be/anXLioqkv5c)
 </div>
 
 ## Screenshots
