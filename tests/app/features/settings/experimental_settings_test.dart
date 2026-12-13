@@ -28,6 +28,49 @@ void main() {
       expect(s.copyWith(wordsPerMinute: 10).wordsPerMinute, 100);
     });
 
+    test('word groups are off and the visual span unknown by default', () {
+      expect(ExperimentalSettings.defaults.wordGroups, isFalse);
+      expect(ExperimentalSettings.defaults.visualSpan, isNull);
+      expect(ExperimentalSettings.defaults.spanFontSize, isNull);
+    });
+
+    test('word groups and the measured visual span are kept', () {
+      final s = ExperimentalSettings.defaults.copyWith(
+        wordGroups: true,
+        visualSpan: 17,
+        spanFontSize: 18,
+      );
+      expect(s.wordGroups, isTrue);
+      expect(s.visualSpan, 17);
+      expect(s.spanFontSize, 18);
+      expect(ExperimentalSettings.fromMap(s.toMap()), s);
+      expect(s, isNot(ExperimentalSettings.defaults));
+      expect(s.hashCode, isNot(ExperimentalSettings.defaults.hashCode));
+    });
+
+    test('a broken or impossible visual span counts as not measured', () {
+      final broken = ExperimentalSettings.fromMap(const {
+        'wordGroups': 'yes',
+        'span': 'wide',
+        'spanFont': 'big',
+      });
+      expect(broken, ExperimentalSettings.defaults);
+      expect(
+        ExperimentalSettings.fromMap(const {'span': '0'}).visualSpan,
+        isNull,
+      );
+    });
+
+    test('word groups need a measured visual span', () {
+      final noSpan = ExperimentalSettings.defaults.copyWith(wordGroups: true);
+      expect(noSpan.useWordGroups, isFalse);
+      expect(noSpan.copyWith(visualSpan: 12).useWordGroups, isTrue);
+      expect(
+        noSpan.copyWith(visualSpan: 12, wordGroups: false).useWordGroups,
+        isFalse,
+      );
+    });
+
     test('unknown or broken values fall back to the defaults', () {
       expect(
         ExperimentalSettings.fromMap(const {

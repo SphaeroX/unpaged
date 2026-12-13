@@ -315,4 +315,53 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get faster => 'Schneller';
+
+  @override
+  String get wordGroups => 'Wortgruppen';
+
+  @override
+  String get measureVisualSpan => 'Blickspanne messen';
+
+  @override
+  String visualSpanValue(int chars) {
+    return '$chars Zeichen';
+  }
+
+  @override
+  String get visualSpanUnmeasured =>
+      'Noch nicht gemessen. Nötig für Wortgruppen beim Schnelllesen.';
+
+  @override
+  String get spanIntro =>
+      'Halte das Handy so wie beim Lesen und schau auf den roten Punkt. Ganz kurz erscheinen ein paar Wörter, danach wählst du aus, welche du gesehen hast. Das dauert etwa ein bis zwei Minuten.';
+
+  @override
+  String get spanStart => 'Los geht\'s';
+
+  @override
+  String get spanWhichWords => 'Welche Wörter hast du gesehen?';
+
+  @override
+  String spanResult(int chars) {
+    return 'Deine Blickspanne: etwa $chars Zeichen';
+  }
+
+  @override
+  String spanResultHint(int chars) {
+    return 'Wortgruppen nutzen bis zu $chars Zeichen, etwas weniger als gemessen, weil Fließtext etwas mehr Mühe macht. Zum Beispiel:';
+  }
+
+  @override
+  String get spanSample =>
+      'Die Sonne stand tief, und der alte Mann ging langsam zum Fluss, wo sein Boot im Schilf lag.';
+
+  @override
+  String get spanAccept => 'Für Wortgruppen nutzen';
+
+  @override
+  String get spanRepeat => 'Neu messen';
+
+  @override
+  String get spanFontChanged =>
+      'Schriftgröße seit der Messung geändert. Neu messen?';
 }

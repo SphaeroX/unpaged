@@ -311,4 +311,53 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get faster => 'Faster';
+
+  @override
+  String get wordGroups => 'Word groups';
+
+  @override
+  String get measureVisualSpan => 'Measure visual span';
+
+  @override
+  String visualSpanValue(int chars) {
+    return '$chars characters';
+  }
+
+  @override
+  String get visualSpanUnmeasured =>
+      'Not measured yet. Needed for word groups in speed reading.';
+
+  @override
+  String get spanIntro =>
+      'Hold the phone the way you do when reading and look at the red dot. A few words flash up very briefly; then pick the ones you saw. This takes about one to two minutes.';
+
+  @override
+  String get spanStart => 'Start';
+
+  @override
+  String get spanWhichWords => 'Which words did you see?';
+
+  @override
+  String spanResult(int chars) {
+    return 'Your visual span: about $chars characters';
+  }
+
+  @override
+  String spanResultHint(int chars) {
+    return 'Word groups will use up to $chars characters, a little less than measured, because running text takes a bit more effort. For example:';
+  }
+
+  @override
+  String get spanSample =>
+      'The sun was low and the old man walked slowly to the river, where his boat lay in the reeds.';
+
+  @override
+  String get spanAccept => 'Use for word groups';
+
+  @override
+  String get spanRepeat => 'Measure again';
+
+  @override
+  String get spanFontChanged =>
+      'Text size changed since measuring. Measure again?';
 }

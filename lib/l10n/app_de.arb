@@ -90,5 +90,18 @@
   "previousWord": "Wort zurück",
   "nextWord": "Wort vor",
   "slower": "Langsamer",
-  "faster": "Schneller"
+  "faster": "Schneller",
+  "wordGroups": "Wortgruppen",
+  "measureVisualSpan": "Blickspanne messen",
+  "visualSpanValue": "{chars} Zeichen",
+  "visualSpanUnmeasured": "Noch nicht gemessen. Nötig für Wortgruppen beim Schnelllesen.",
+  "spanIntro": "Halte das Handy so wie beim Lesen und schau auf den roten Punkt. Ganz kurz erscheinen ein paar Wörter, danach wählst du aus, welche du gesehen hast. Das dauert etwa ein bis zwei Minuten.",
+  "spanStart": "Los geht's",
+  "spanWhichWords": "Welche Wörter hast du gesehen?",
+  "spanResult": "Deine Blickspanne: etwa {chars} Zeichen",
+  "spanResultHint": "Wortgruppen nutzen bis zu {chars} Zeichen, etwas weniger als gemessen, weil Fließtext etwas mehr Mühe macht. Zum Beispiel:",
+  "spanSample": "Die Sonne stand tief, und der alte Mann ging langsam zum Fluss, wo sein Boot im Schilf lag.",
+  "spanAccept": "Für Wortgruppen nutzen",
+  "spanRepeat": "Neu messen",
+  "spanFontChanged": "Schriftgröße seit der Messung geändert. Neu messen?"
 }

@@ -643,6 +643,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Faster'**
   String get faster;
+
+  /// Chip in speed reading: shows several short words at once, as many as fit into the measured visual span
+  ///
+  /// In en, this message translates to:
+  /// **'Word groups'**
+  String get wordGroups;
+
+  /// Title of the calibration that measures how many characters the reader takes in at a glance
+  ///
+  /// In en, this message translates to:
+  /// **'Measure visual span'**
+  String get measureVisualSpan;
+
+  /// Measured visual span used for word groups
+  ///
+  /// In en, this message translates to:
+  /// **'{chars} characters'**
+  String visualSpanValue(int chars);
+
+  /// No description provided for @visualSpanUnmeasured.
+  ///
+  /// In en, this message translates to:
+  /// **'Not measured yet. Needed for word groups in speed reading.'**
+  String get visualSpanUnmeasured;
+
+  /// Explanation before measuring the visual span
+  ///
+  /// In en, this message translates to:
+  /// **'Hold the phone the way you do when reading and look at the red dot. A few words flash up very briefly; then pick the ones you saw. This takes about one to two minutes.'**
+  String get spanIntro;
+
+  /// No description provided for @spanStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get spanStart;
+
+  /// No description provided for @spanWhichWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Which words did you see?'**
+  String get spanWhichWords;
+
+  /// Result of measuring the visual span
+  ///
+  /// In en, this message translates to:
+  /// **'Your visual span: about {chars} characters'**
+  String spanResult(int chars);
+
+  /// Below the result: how word groups use it, followed by an example
+  ///
+  /// In en, this message translates to:
+  /// **'Word groups will use up to {chars} characters, a little less than measured, because running text takes a bit more effort. For example:'**
+  String spanResultHint(int chars);
+
+  /// Example sentence split into word groups after measuring the visual span
+  ///
+  /// In en, this message translates to:
+  /// **'The sun was low and the old man walked slowly to the river, where his boat lay in the reeds.'**
+  String get spanSample;
+
+  /// No description provided for @spanAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Use for word groups'**
+  String get spanAccept;
+
+  /// No description provided for @spanRepeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Measure again'**
+  String get spanRepeat;
+
+  /// Hint in speed reading with word groups when the text size changed a lot since the visual span was measured
+  ///
+  /// In en, this message translates to:
+  /// **'Text size changed since measuring. Measure again?'**
+  String get spanFontChanged;
 }
 
 class _AppLocalizationsDelegate

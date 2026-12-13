@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:unpaged/features/rsvp/presentation/span_calibration_screen.dart';
 import 'package:unpaged/features/settings/domain/experimental_settings.dart';
 import 'package:unpaged/features/settings/domain/reader_settings.dart';
 import 'package:unpaged/features/settings/presentation/experimental_settings_controller.dart';
@@ -131,6 +132,18 @@ class ReaderSettingsSheet extends ConsumerWidget {
                   .read(experimentalSettingsProvider.notifier)
                   .change((x) => x.copyWith(speedReading: on)),
             ),
+            if (experimental.speedReading)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.center_focus_weak),
+                title: Text(l10n.measureVisualSpan),
+                subtitle: Text(
+                  experimental.visualSpan == null
+                      ? l10n.visualSpanUnmeasured
+                      : l10n.visualSpanValue(experimental.visualSpan!),
+                ),
+                onTap: () => SpanCalibrationScreen.show(context),
+              ),
           ],
         ),
       ),

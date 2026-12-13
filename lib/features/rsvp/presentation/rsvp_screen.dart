@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:unpaged/core/platform/screen_awake_channel.dart';
 import 'package:unpaged/features/rsvp/domain/rsvp.dart';
+import 'package:unpaged/features/rsvp/presentation/span_calibration_screen.dart';
 import 'package:unpaged/features/settings/domain/experimental_settings.dart';
 import 'package:unpaged/features/settings/domain/reader_settings.dart';
 import 'package:unpaged/features/settings/presentation/experimental_settings_controller.dart';
@@ -17,7 +19,8 @@ const _anchorFlexAfter = 3;
 
 /// Speed reading (RSVP): [words] one after another at the same spot, each
 /// with its anchor letter (ORP) in red at a fixed point, so the eyes do
-/// not have to move along a line.
+/// not have to move along a line. With word groups, as many short words
+/// as fit into the measured visual span show at once.
 class RsvpScreen extends ConsumerStatefulWidget {
   const new({
     required this.title,
@@ -78,11 +81,51 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
   bool _onBreak = false;
   late final ScreenAwakeChannel _screenAwake;
 
+  /// Word groups shown at once, `null` for one word at a time.
+  List<RsvpGroup>? _groups;
+
+  /// For each word, the index of its group in [_groups].
+  List<int> _groupOf = const [];
+
+  /// What [_groups] were made from, to make them again only on change.
+  Object? _groupsMadeFrom;
+
   bool get _playing => _timer != null;
 
   ExperimentalSettings get _settings =>
       ref.read(experimentalSettingsProvider).value ??
       ExperimentalSettings.defaults;
+
+  /// First word of the group that word [i] belongs to.
+  int _start(int i) => _groups == null ? i : _groups![_groupOf[i]].start;
+
+  /// Index after the last word of the group that word [i] belongs to.
+  int _end(int i) => _groups == null ? i + 1 : _groups![_groupOf[i]].end;
+
+  /// Makes the word groups for [settings], at most [fit] characters wide,
+  /// and moves to the start of the group of the current word.
+  void _updateGroups(ExperimentalSettings settings, int fit) {
+    final span = settings.useWordGroups ? settings.visualSpan : null;
+    final madeFrom = (span, fit);
+    if (madeFrom == _groupsMadeFrom) return;
+    _groupsMadeFrom = madeFrom;
+    if (span == null || widget.words.isEmpty) {
+      _groups = null;
+      _groupOf = const [];
+      return;
+    }
+    final groups = rsvpGroups(
+      widget.words,
+      blocks: widget.blocks,
+      maxChars: min(span, fit),
+    );
+    _groups = groups;
+    _groupOf = [
+      for (var g = 0; g < groups.length; g++)
+        for (var i = groups[g].start; i < groups[g].end; i++) g,
+    ];
+    _index = _start(_index);
+  }
 
   bool _paragraphEnd(int i) {
     final blocks = widget.blocks;
@@ -116,10 +159,11 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
   }
 
   void _schedule() {
-    final delay = rsvpDelay(
-      widget.words[_index],
+    final end = _end(_index);
+    final delay = rsvpGroupDelay(
+      widget.words.sublist(_index, end),
       wpm: _settings.wordsPerMinute,
-      paragraphEnd: _paragraphEnd(_index),
+      paragraphEnd: _paragraphEnd(end - 1),
     );
     _timer = Timer(delay, () => _advance(delay));
   }
@@ -129,7 +173,7 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
     setState(() {
       _onBreak = false;
       _sinceBreak = Duration.zero;
-      _index++;
+      _index = _end(_index);
       _schedule();
     });
   }
@@ -142,7 +186,8 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
     if (!mounted) return;
     _sinceBreak += shown;
     setState(() {
-      if (_index + 1 >= widget.words.length) {
+      final end = _end(_index);
+      if (end >= widget.words.length) {
         _setPlaying(false);
         _stop();
         return;
@@ -150,14 +195,14 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
       if (_settings.focusBreaks &&
           rsvpFocusBreakDue(
             _sinceBreak,
-            widget.words[_index],
-            paragraphEnd: _paragraphEnd(_index),
+            widget.words[end - 1],
+            paragraphEnd: _paragraphEnd(end - 1),
           )) {
         _onBreak = true;
         _timer = Timer(rsvpFocusBreakLength, _endBreak);
         return;
       }
-      _index++;
+      _index = end;
       _schedule();
     });
   }
@@ -170,14 +215,14 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
         return;
       }
       // At the end, playing starts over.
-      if (_index + 1 >= widget.words.length) _index = 0;
+      if (_end(_index) >= widget.words.length) _index = 0;
       _setPlaying(true);
     });
   }
 
   void _goTo(int index) {
     setState(() {
-      _index = index.clamp(0, widget.words.length - 1);
+      _index = _start(index.clamp(0, widget.words.length - 1));
       if (_playing) {
         _timer!.cancel();
         _onBreak = false;
@@ -206,6 +251,16 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
   void _changeSpeed(ExperimentalSettings Function(ExperimentalSettings) f) =>
       unawaited(ref.read(experimentalSettingsProvider.notifier).change(f));
 
+  /// Word groups need a measured visual span; without one, the chip
+  /// starts measuring it.
+  void _setWordGroups(bool on) {
+    if (on && _settings.visualSpan == null) {
+      unawaited(SpanCalibrationScreen.show(context));
+      return;
+    }
+    _changeSpeed((s) => s.copyWith(wordGroups: on));
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope(
@@ -228,6 +283,20 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
       fontFamily: reader.font.family,
       fontSize: reader.fontSize * 1.8,
     );
+    _updateGroups(
+      experimental,
+      rsvpCharsThatFit(
+        wordStyle,
+        MediaQuery.sizeOf(context).width,
+        MediaQuery.textScalerOf(context),
+      ),
+    );
+    final end = words.isEmpty ? 0 : _end(_index);
+    final spanFont = experimental.spanFontSize;
+    final fontChanged =
+        experimental.useWordGroups &&
+        spanFont != null &&
+        (reader.fontSize - spanFont).abs() > spanFont * 0.25;
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       body: words.isEmpty
@@ -249,14 +318,14 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
                             ? _FocusBreakView(
                                 sentence: words
                                     .sublist(
-                                      rsvpSentenceStart(words, _index),
-                                      _index + 1,
+                                      rsvpSentenceStart(words, end - 1),
+                                      end,
                                     )
                                     .join(' '),
                                 fontFamily: reader.font.family,
                               )
                             : RsvpWordView(
-                                word: words[_index],
+                                word: words.sublist(_index, end).join(' '),
                                 style: wordStyle,
                               ),
                       ),
@@ -270,13 +339,18 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
                     focusBreaks: experimental.focusBreaks,
                     onFocusBreaks: (on) =>
                         _changeSpeed((s) => s.copyWith(focusBreaks: on)),
+                    wordGroups: experimental.useWordGroups,
+                    onWordGroups: _setWordGroups,
+                    onRemeasure: fontChanged
+                        ? () => unawaited(SpanCalibrationScreen.show(context))
+                        : null,
                     onToggle: _toggle,
                     onGoTo: _goTo,
                     onMark: widget.onMarkSentence == null
                         ? null
                         : _markSentence,
                     onPrevious: () => _goTo(_index - 1),
-                    onNext: () => _goTo(_index + 1),
+                    onNext: () => _goTo(_end(_index)),
                     onSlower: () => _changeSpeed((s) => s.slower()),
                     onFaster: () => _changeSpeed((s) => s.faster()),
                   ),
@@ -287,10 +361,32 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
   }
 }
 
-/// One word, split around its anchor letter, which sits at a fixed point
-/// between two guide marks.
+/// How many characters of [style] fit into [width] shown around the
+/// anchor point (a little left of the middle), with some room to spare.
+int rsvpCharsThatFit(TextStyle style, double width, TextScaler scaler) {
+  const sample = 'abcdefghijklmnopqrstuvwxyz';
+  final painter = TextPainter(
+    text: TextSpan(text: sample, style: style),
+    textDirection: TextDirection.ltr,
+    textScaler: scaler,
+  )..layout();
+  final charWidth = painter.width / sample.length;
+  painter.dispose();
+  if (charWidth <= 0) return 0;
+  // A group is anchored about a third of the way in, the anchor sits at
+  // 40 % of the width: the part after the anchor sets the limit.
+  return (0.85 * width / charWidth).floor();
+}
+
+/// One word or group of words, split around its anchor letter, which
+/// sits at a fixed point between two guide marks.
 class RsvpWordView extends StatelessWidget {
-  const new({required this.word, required this.style, super.key});
+  const new({
+    required this.word,
+    required this.style,
+    this.anchorIndex,
+    super.key,
+  });
 
   static const beforeKey = Key('rsvp-before');
   static const anchorKey = Key('rsvp-anchor');
@@ -299,10 +395,16 @@ class RsvpWordView extends StatelessWidget {
   final String word;
   final TextStyle style;
 
+  /// Index of the anchor letter; by default [rsvpAnchorIndex].
+  final int? anchorIndex;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final i = orpIndex(word).clamp(0, word.isEmpty ? 0 : word.length - 1);
+    final i = (anchorIndex ?? rsvpAnchorIndex(word)).clamp(
+      0,
+      word.isEmpty ? 0 : word.length - 1,
+    );
     final before = word.substring(0, i);
     final anchor = word.isEmpty ? '' : word.substring(i, i + 1);
     final after = word.isEmpty ? '' : word.substring(i + 1);
@@ -357,6 +459,9 @@ class _Controls extends StatelessWidget {
     required this.wpm,
     required this.focusBreaks,
     required this.onFocusBreaks,
+    required this.wordGroups,
+    required this.onWordGroups,
+    required this.onRemeasure,
     required this.onToggle,
     required this.onGoTo,
     required this.onMark,
@@ -372,6 +477,11 @@ class _Controls extends StatelessWidget {
   final int wpm;
   final bool focusBreaks;
   final ValueChanged<bool> onFocusBreaks;
+  final bool wordGroups;
+  final ValueChanged<bool> onWordGroups;
+
+  /// Offers to measure the visual span again; `null` hides the offer.
+  final VoidCallback? onRemeasure;
   final VoidCallback onToggle;
   final ValueChanged<int> onGoTo;
   final VoidCallback? onMark;
@@ -451,11 +561,27 @@ class _Controls extends StatelessWidget {
               ),
             ],
           ),
-          FilterChip(
-            label: Text(l10n.focusBreaks),
-            selected: focusBreaks,
-            onSelected: onFocusBreaks,
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            children: [
+              FilterChip(
+                label: Text(l10n.focusBreaks),
+                selected: focusBreaks,
+                onSelected: onFocusBreaks,
+              ),
+              FilterChip(
+                label: Text(l10n.wordGroups),
+                selected: wordGroups,
+                onSelected: onWordGroups,
+              ),
+            ],
           ),
+          if (onRemeasure != null)
+            TextButton(
+              onPressed: onRemeasure,
+              child: Text(l10n.spanFontChanged),
+            ),
         ],
       ),
     );

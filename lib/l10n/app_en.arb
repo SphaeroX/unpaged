@@ -176,5 +176,35 @@
   "previousWord": "Previous word",
   "nextWord": "Next word",
   "slower": "Slower",
-  "faster": "Faster"
+  "faster": "Faster",
+  "wordGroups": "Word groups",
+  "@wordGroups": {"description": "Chip in speed reading: shows several short words at once, as many as fit into the measured visual span"},
+  "measureVisualSpan": "Measure visual span",
+  "@measureVisualSpan": {"description": "Title of the calibration that measures how many characters the reader takes in at a glance"},
+  "visualSpanValue": "{chars} characters",
+  "@visualSpanValue": {
+    "description": "Measured visual span used for word groups",
+    "placeholders": {"chars": {"type": "int"}}
+  },
+  "visualSpanUnmeasured": "Not measured yet. Needed for word groups in speed reading.",
+  "spanIntro": "Hold the phone the way you do when reading and look at the red dot. A few words flash up very briefly; then pick the ones you saw. This takes about one to two minutes.",
+  "@spanIntro": {"description": "Explanation before measuring the visual span"},
+  "spanStart": "Start",
+  "spanWhichWords": "Which words did you see?",
+  "spanResult": "Your visual span: about {chars} characters",
+  "@spanResult": {
+    "description": "Result of measuring the visual span",
+    "placeholders": {"chars": {"type": "int"}}
+  },
+  "spanResultHint": "Word groups will use up to {chars} characters, a little less than measured, because running text takes a bit more effort. For example:",
+  "@spanResultHint": {
+    "description": "Below the result: how word groups use it, followed by an example",
+    "placeholders": {"chars": {"type": "int"}}
+  },
+  "spanSample": "The sun was low and the old man walked slowly to the river, where his boat lay in the reeds.",
+  "@spanSample": {"description": "Example sentence split into word groups after measuring the visual span"},
+  "spanAccept": "Use for word groups",
+  "spanRepeat": "Measure again",
+  "spanFontChanged": "Text size changed since measuring. Measure again?",
+  "@spanFontChanged": {"description": "Hint in speed reading with word groups when the text size changed a lot since the visual span was measured"}
 }

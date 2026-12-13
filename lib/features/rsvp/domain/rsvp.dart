@@ -79,16 +79,125 @@ int orpIndex(String word) {
 /// How long [word] stays on screen at [wpm] words per minute: longer at
 /// the end of a paragraph, sentence or clause and for long words.
 Duration rsvpDelay(String word, {required int wpm, bool paragraphEnd = false}) {
-  var factor = 1.0;
-  if (paragraphEnd) {
-    factor = 3;
-  } else if (_sentenceEnd.hasMatch(word)) {
-    factor = 2;
-  } else if (_clauseEnd.hasMatch(word)) {
-    factor = 1.5;
+  final factor = _pauseFactor(word, paragraphEnd: paragraphEnd);
+  return Duration(
+    milliseconds: (60000 / wpm * _lengthFactor(word) * factor).round(),
+  );
+}
+
+/// Longer after the end of a paragraph, sentence or clause.
+double _pauseFactor(String word, {required bool paragraphEnd}) {
+  if (paragraphEnd) return 3;
+  if (_sentenceEnd.hasMatch(word)) return 2;
+  if (_clauseEnd.hasMatch(word)) return 1.5;
+  return 1;
+}
+
+/// Longer for long words.
+double _lengthFactor(String word) =>
+    _letter.allMatches(word).length > 8 ? 1.3 : 1;
+
+/// Most words shown at once in speed reading with word groups; a glance
+/// takes in about three to four words.
+const rsvpMaxGroupWords = 4;
+
+/// Words shown at once: `start` to `end`, `end` not included.
+typedef RsvpGroup = ({int start, int end});
+
+/// Words that lean on the next one (articles, possessives, prepositions,
+/// conjunctions); a group does not end on them if it can be helped.
+const _functionWords = {
+  // German
+  'der', 'die', 'das', 'den', 'dem', 'des', 'ein', 'eine', 'einen',
+  'einem', 'einer', 'eines', 'kein', 'keine', 'mein', 'meine', 'dein',
+  'deine', 'sein', 'seine', 'ihr', 'ihre', 'unser', 'unsere', 'euer',
+  'eure', 'und', 'oder', 'aber', 'sondern', 'denn', 'dass', 'ob', 'wenn',
+  'weil', 'als', 'wie', 'damit', 'obwohl', 'während', 'in', 'im', 'ins',
+  'an', 'am', 'ans', 'auf', 'aus', 'bei', 'beim', 'mit', 'nach', 'von',
+  'vom', 'zu', 'zum', 'zur', 'für', 'über', 'unter', 'vor', 'hinter',
+  'neben', 'zwischen', 'durch', 'gegen', 'ohne', 'um', 'bis', 'seit',
+  // English ("an" is already above)
+  'the', 'a', 'my', 'your', 'his', 'her', 'its', 'our', 'their',
+  'and', 'or', 'but', 'nor', 'that', 'if', 'because', 'than', 'of', 'on',
+  'at', 'to', 'for', 'with', 'from', 'by', 'into', 'onto', 'about',
+  'over', 'under', 'after', 'before', 'between', 'through', 'without',
+};
+
+bool _isFunctionWord(String word) =>
+    _functionWords.contains(word.toLowerCase());
+
+/// Splits [words] into groups of at most [maxWords] words that are at
+/// most [maxChars] wide together (spaces included), for speed reading
+/// with word groups. A word wider than that stands alone. A group ends
+/// after the end of a sentence or clause and at the end of a paragraph
+/// ([blocks] as from [rsvpPassageWords]), and it does not end on an
+/// article, preposition or conjunction while the next word goes with it.
+List<RsvpGroup> rsvpGroups(
+  List<String> words, {
+  required int maxChars,
+  List<int>? blocks,
+  int maxWords = rsvpMaxGroupWords,
+}) {
+  bool boundaryAfter(int i) =>
+      i + 1 >= words.length ||
+      (blocks != null && blocks[i + 1] != blocks[i]) ||
+      _sentenceEnd.hasMatch(words[i]) ||
+      _clauseEnd.hasMatch(words[i]);
+
+  final groups = <RsvpGroup>[];
+  var start = 0;
+  while (start < words.length) {
+    var end = start + 1;
+    var width = words[start].length;
+    while (!boundaryAfter(end - 1) &&
+        end - start < maxWords &&
+        width + 1 + words[end].length <= maxChars) {
+      width += 1 + words[end].length;
+      end++;
+    }
+    if (!boundaryAfter(end - 1)) {
+      // Cut by width or word count: hand words that lean on the next one
+      // over to the next group, unless only such words would be left.
+      var cut = end;
+      while (cut - 1 > start && _isFunctionWord(words[cut - 1])) {
+        cut--;
+      }
+      if (!_isFunctionWord(words[cut - 1])) end = cut;
+    }
+    groups.add((start: start, end: end));
+    start = end;
   }
-  if (_letter.allMatches(word).length > 8) factor *= 1.3;
-  return Duration(milliseconds: (60000 / wpm * factor).round());
+  return groups;
+}
+
+/// How long the group [words] stays on screen at [wpm] words per minute:
+/// as long as its words one after another, with the pause after the last
+/// one. A group of one word lasts as long as [rsvpDelay].
+Duration rsvpGroupDelay(
+  List<String> words, {
+  required int wpm,
+  bool paragraphEnd = false,
+}) {
+  final beats = words.fold<double>(0, (sum, w) => sum + _lengthFactor(w));
+  final pause = words.isEmpty
+      ? 1.0
+      : _pauseFactor(words.last, paragraphEnd: paragraphEnd);
+  return Duration(milliseconds: (60000 / wpm * beats * pause).round());
+}
+
+/// Index of the anchor letter in [text]: for a single word its optimal
+/// recognition point ([orpIndex]), for a group of words the first letter
+/// from about a third of the way in.
+int rsvpAnchorIndex(String text) {
+  if (!text.contains(_space)) return orpIndex(text);
+  final target = ((text.length - 1) * 0.35).round();
+  for (var i = target; i < text.length; i++) {
+    if (_letter.hasMatch(text[i])) return i;
+  }
+  for (var i = target - 1; i >= 0; i--) {
+    if (_letter.hasMatch(text[i])) return i;
+  }
+  return 0;
 }
 
 /// Reading time after which a focus break is due.
