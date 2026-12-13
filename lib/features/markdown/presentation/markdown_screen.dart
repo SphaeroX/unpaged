@@ -1,12 +1,17 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
+import 'package:flutter_riverpod/misc.dart'
+    show FutureProviderFamily, StreamProviderFamily;
 import 'package:material_ui/material_ui.dart';
 import 'package:unpaged/core/files/book_file_store.dart';
 import 'package:unpaged/core/files/book_format.dart';
 import 'package:unpaged/core/platform/external_link_channel.dart';
 import 'package:unpaged/core/widgets/app_bar_actions.dart';
+import 'package:unpaged/features/annotations/data/annotation_repository.dart';
+import 'package:unpaged/features/annotations/domain/annotation.dart';
+import 'package:unpaged/features/annotations/domain/reanchor.dart';
+import 'package:unpaged/features/annotations/presentation/annotation_sheets.dart';
 import 'package:unpaged/features/markdown/domain/markdown_document.dart';
 import 'package:unpaged/features/markdown/domain/markdown_search.dart';
 import 'package:unpaged/features/markdown/presentation/markdown_view.dart';
@@ -19,6 +24,14 @@ import 'package:unpaged/features/settings/domain/reader_settings.dart';
 import 'package:unpaged/features/settings/presentation/reader_settings_controller.dart';
 import 'package:unpaged/features/settings/presentation/reader_settings_sheet.dart';
 import 'package:unpaged/l10n/gen/app_localizations.dart';
+
+/// Highlights of a Markdown file.
+final StreamProviderFamily<List<Annotation>, String> _highlightsProvider =
+    StreamProvider.autoDispose.family<List<Annotation>, String>(
+      (ref, bookId) => ref
+          .watch(annotationRepositoryProvider)
+          .watch(bookId, ReadingView.ebook),
+    );
 
 /// The parsed Markdown file of a book; `null` if its copy is missing.
 final FutureProviderFamily<MarkdownDocument?, String> markdownDocumentProvider =
@@ -49,6 +62,32 @@ class MarkdownScreen extends ConsumerWidget {
   final String bookId;
   final String title;
 
+  Future<void> _showHighlights(
+    BuildContext context,
+    WidgetRef ref,
+    MarkdownDocument? doc,
+    _Actions actions,
+  ) async {
+    final list = await ref
+        .read(annotationRepositoryProvider)
+        .list(bookId, ReadingView.ebook);
+    if (!context.mounted) return;
+    await showAnnotationList(
+      context,
+      list,
+      location: (a) => doc == null
+          ? title
+          : sectionTitle(doc, markdownBlockIndex(doc, a.blockId)) ?? title,
+      onOpen: (a) {
+        if (a.orphaned || doc == null) {
+          unawaited(showAnnotationSheet(context, ref, a));
+          return;
+        }
+        actions.jumpTo?.call(markdownBlockIndex(doc, a.blockId));
+      },
+    );
+  }
+
   /// The texts of the blocks from [from] on.
   static List<RsvpPassage> _texts(MarkdownDocument? doc, int from) => [
     for (final (i, b) in (doc?.blocks ?? const <MdBlock>[]).indexed)
@@ -69,6 +108,11 @@ class MarkdownScreen extends ConsumerWidget {
             icon: Icons.search,
             label: l10n.search,
             onSelected: () => actions.search?.call(),
+          ),
+          MenuEntry(
+            icon: Icons.bookmarks_outlined,
+            label: l10n.highlights,
+            onSelected: () => _showHighlights(context, ref, doc.value, actions),
           ),
           MenuEntry(
             icon: Icons.text_fields,
@@ -159,10 +203,77 @@ class _BlockListState extends ConsumerState<_BlockList> {
     widget.actions.top = _start;
   }
 
+  /// Per block, the selection notifiers of its texts by their offset in
+  /// the block text; they tell where a selection lies for highlighting.
+  final _selections = <int, Map<int, SelectionListenerNotifier>>{};
+
   @override
   void dispose() {
+    for (final texts in _selections.values) {
+      for (final n in texts.values) {
+        n.dispose();
+      }
+    }
     _scroll.dispose();
     super.dispose();
+  }
+
+  /// The selected range of each block that has a selection, with offsets
+  /// in its block text.
+  Map<int, (int, int)> _selectedRanges() {
+    final ranges = <int, (int, int)>{};
+    for (final MapEntry(key: block, value: texts) in _selections.entries) {
+      for (final MapEntry(key: offset, value: n) in texts.entries) {
+        if (!n.registered) continue;
+        final range = n.selection.range;
+        if (range == null || range.startOffset == range.endOffset) continue;
+        final s = range.startOffset;
+        final e = range.endOffset;
+        final a = offset + (s < e ? s : e);
+        final b = offset + (s < e ? e : s);
+        final (start, end) = ranges[block] ?? (a, b);
+        ranges[block] = (start < a ? start : a, end > b ? end : b);
+      }
+    }
+    return ranges;
+  }
+
+  Future<void> _highlight(
+    Map<int, (int, int)> ranges, {
+    bool note = false,
+  }) async {
+    if (ranges.isEmpty) return;
+    String? text;
+    if (note) {
+      text = await askForNote(context);
+      if (text == null) return;
+    }
+    final repository = ref.read(annotationRepositoryProvider);
+    for (final MapEntry(key: index, value: (start, end)) in ranges.entries) {
+      final id = markdownBlockId(index);
+      final blockString = blockText(_blocks[index]);
+      final anchor = anchorFromSelection(
+        blockId: id,
+        text: blockString,
+        start: start.clamp(0, blockString.length),
+        end: end.clamp(0, blockString.length),
+      );
+      if (anchor.quote.trim().isEmpty) continue;
+      await repository.add(
+        widget.bookId,
+        AnnotationDraft(
+          view: ReadingView.ebook,
+          page: 1,
+          blockId: id,
+          start: anchor.start,
+          end: anchor.end,
+          quote: anchor.quote,
+          prefix: anchor.prefix,
+          suffix: anchor.suffix,
+          note: text == null || text.trim().isEmpty ? null : text.trim(),
+        ),
+      );
+    }
   }
 
   /// Shows block [index] at the top and remembers it as the position.
@@ -258,15 +369,33 @@ class _BlockListState extends ConsumerState<_BlockList> {
     );
   }
 
-  Widget _item(int index, MarkdownStyle style) => Padding(
-    key: _itemKeys.putIfAbsent(index, GlobalKey.new),
-    padding: const EdgeInsets.symmetric(horizontal: 20),
-    child: MarkdownBlockView(
-      block: _blocks[index],
-      style: style,
-      onLink: _openLink,
-    ),
-  );
+  Widget _item(int index, MarkdownStyle style, List<Annotation> highlights) {
+    final id = markdownBlockId(index);
+    return Padding(
+      key: _itemKeys.putIfAbsent(index, GlobalKey.new),
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: MarkdownBlockView(
+        block: _blocks[index],
+        style: style,
+        onLink: _openLink,
+        marks: MdBlockMarks(
+          marks: [
+            for (final a in highlights)
+              if (a.blockId == id && !a.orphaned)
+                (
+                  start: a.start,
+                  end: a.end,
+                  color: Color(a.color.argb).withValues(alpha: 0.55),
+                  onTap: () => unawaited(showAnnotationSheet(context, ref, a)),
+                ),
+          ],
+          selectionAt: (offset) => _selections
+              .putIfAbsent(index, () => {})
+              .putIfAbsent(offset, SelectionListenerNotifier.new),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -278,25 +407,47 @@ class _BlockListState extends ConsumerState<_BlockList> {
     final style = MarkdownStyle.of(context, settings);
     final start = _start;
     final speedReading = watchSpeedReading(ref);
+    final highlights =
+        ref.watch(_highlightsProvider(widget.bookId)).value ??
+        const <Annotation>[];
+    final l10n = AppLocalizations.of(context);
     // Two slivers around a centre: the list starts at [start] without
     // measuring the (variable) heights of the blocks before it.
     return SelectionArea(
       onSelectionChanged: (content) => _selected = content?.plainText ?? '',
-      contextMenuBuilder: (context, state) =>
-          AdaptiveTextSelectionToolbar.buttonItems(
-            anchors: state.contextMenuAnchors,
-            // App actions first: Android hides trailing items behind ⋮.
-            buttonItems: [
-              ...speedReadSelectionItems(
-                context,
-                enabled: speedReading,
-                title: widget.title,
-                selected: _selected,
-                hideToolbar: state.hideToolbar,
+      contextMenuBuilder: (context, state) {
+        final ranges = _selectedRanges();
+        return AdaptiveTextSelectionToolbar.buttonItems(
+          anchors: state.contextMenuAnchors,
+          // App actions first: Android hides trailing items behind ⋮.
+          buttonItems: [
+            if (ranges.isNotEmpty) ...[
+              ContextMenuButtonItem(
+                label: l10n.highlight,
+                onPressed: () {
+                  state.hideToolbar();
+                  unawaited(_highlight(ranges));
+                },
               ),
-              ...state.contextMenuButtonItems,
+              ContextMenuButtonItem(
+                label: l10n.addNote,
+                onPressed: () {
+                  state.hideToolbar();
+                  unawaited(_highlight(ranges, note: true));
+                },
+              ),
             ],
-          ),
+            ...speedReadSelectionItems(
+              context,
+              enabled: speedReading,
+              title: widget.title,
+              selected: _selected,
+              hideToolbar: state.hideToolbar,
+            ),
+            ...state.contextMenuButtonItems,
+          ],
+        );
+      },
       child: NotificationListener<ScrollEndNotification>(
         onNotification: _onScrollEnd,
         child: CustomScrollView(
@@ -306,7 +457,7 @@ class _BlockListState extends ConsumerState<_BlockList> {
           slivers: [
             SliverList(
               delegate: SliverChildBuilderDelegate(
-                (context, i) => _item(start - 1 - i, style),
+                (context, i) => _item(start - 1 - i, style, highlights),
                 childCount: start,
               ),
             ),
@@ -315,7 +466,7 @@ class _BlockListState extends ConsumerState<_BlockList> {
               padding: const EdgeInsets.only(top: 16, bottom: 32),
               sliver: SliverList(
                 delegate: SliverChildBuilderDelegate(
-                  (context, i) => _item(start + i, style),
+                  (context, i) => _item(start + i, style, highlights),
                   childCount: _blocks.length - start,
                 ),
               ),

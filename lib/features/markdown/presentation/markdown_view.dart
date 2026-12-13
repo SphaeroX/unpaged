@@ -63,12 +63,29 @@ class MarkdownStyle {
   );
 }
 
+/// A highlighted range of a text; tapping it calls `onTap`.
+typedef MdMark = ({int start, int end, Color color, VoidCallback? onTap});
+
+/// Highlights of one block, with offsets in its [blockText], and where
+/// the selection of each of its texts is reported.
+class MdBlockMarks {
+  const new({this.marks = const [], this.selectionAt});
+
+  final List<MdMark> marks;
+
+  /// The notifier for the selection inside the text that starts at this
+  /// offset of the block text; `null` reports nothing.
+  final SelectionListenerNotifier Function(int offset)? selectionAt;
+}
+
 /// One block of a Markdown document, formatted.
 class MarkdownBlockView extends StatelessWidget {
   const new({
     required this.block,
     required this.style,
     required this.onLink,
+    this.marks,
+    this.textOffset = 0,
     super.key,
   });
 
@@ -77,6 +94,54 @@ class MarkdownBlockView extends StatelessWidget {
 
   /// Called with the target of a tapped link.
   final ValueChanged<String> onLink;
+
+  /// Highlights and selection reporting of the whole top-level block.
+  final MdBlockMarks? marks;
+
+  /// Where this (nested) block's text starts in the top-level block text.
+  final int textOffset;
+
+  /// The highlights inside a text starting at [offset] with [length]
+  /// characters, relative to that text.
+  List<MdMark> _marksIn(int offset, int length) => [
+    for (final m in marks?.marks ?? const <MdMark>[])
+      if (m.end > offset && m.start < offset + length)
+        (
+          start: m.start - offset,
+          end: m.end - offset,
+          color: m.color,
+          onTap: m.onTap,
+        ),
+  ];
+
+  MarkdownText _leaf(
+    List<MdInline> inlines, {
+    required MarkdownStyle style,
+    TextStyle? base,
+  }) => MarkdownText(
+    inlines,
+    style: style,
+    onLink: onLink,
+    base: base,
+    marks: _marksIn(textOffset, blockText(block).length),
+    selection: marks?.selectionAt?.call(textOffset),
+  );
+
+  /// The views of [children], whose texts are joined with line breaks
+  /// starting at [first] of the block text.
+  List<Widget> _nested(List<MdBlock> children, MarkdownStyle style, int first) {
+    var offset = first;
+    return [
+      for (final b in children)
+        MarkdownBlockView(
+          block: b,
+          style: style,
+          onLink: onLink,
+          marks: marks,
+          textOffset: (offset, offset += blockText(b).length + 1).$1,
+        ),
+    ];
+  }
 
   static const _headingScale = [1.6, 1.35, 1.2, 1.1, 1.0, 0.9];
 
@@ -116,19 +181,14 @@ class MarkdownBlockView extends StatelessWidget {
                 }
                 painter.dispose();
               }
-              return MarkdownText(
-                inlines,
-                style: style,
-                onLink: onLink,
-                base: base,
-              );
+              return _leaf(inlines, style: style, base: base);
             },
           ),
         );
       case MdParagraph(:final inlines):
         return Padding(
           padding: bottom,
-          child: MarkdownText(inlines, style: style, onLink: onLink),
+          child: _leaf(inlines, style: style),
         );
       case MdCodeBlock(:final code):
         return Padding(
@@ -166,8 +226,11 @@ class MarkdownBlockView extends StatelessWidget {
                         ),
                       ),
                     ),
-                  for (final b in blocks)
-                    MarkdownBlockView(block: b, style: inner, onLink: onLink),
+                  ..._nested(
+                    blocks,
+                    inner,
+                    textOffset + (label == null ? 0 : label.length + 1),
+                  ),
                 ],
               ),
             ),
@@ -175,6 +238,17 @@ class MarkdownBlockView extends StatelessWidget {
         );
       case MdList(:final items, :final ordered, :final start):
         final inner = style.inList;
+        var itemOffset = textOffset;
+        final itemStarts = [
+          for (final item in items)
+            (
+              itemOffset,
+              itemOffset += item.blocks.fold(
+                0,
+                (sum, b) => sum + blockText(b).length + 1,
+              ),
+            ).$1,
+        ];
         return Padding(
           // Nested lists already end with the distance of their item.
           padding: style.depth == 0 ? bottom : EdgeInsets.zero,
@@ -223,14 +297,7 @@ class MarkdownBlockView extends StatelessWidget {
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          for (final b in item.blocks)
-                            MarkdownBlockView(
-                              block: b,
-                              style: inner,
-                              onLink: onLink,
-                            ),
-                        ],
+                        children: _nested(item.blocks, inner, itemStarts[i]),
                       ),
                     ),
                   ],
@@ -407,12 +474,20 @@ class MarkdownText extends StatefulWidget {
     required this.onLink,
     this.base,
     this.align,
+    this.marks = const [],
+    this.selection,
     super.key,
   });
 
   final List<MdInline> inlines;
   final MarkdownStyle style;
   final ValueChanged<String> onLink;
+
+  /// Highlights, with offsets in the text of [inlines].
+  final List<MdMark> marks;
+
+  /// Reports the selection inside this text, with offsets in its text.
+  final SelectionListenerNotifier? selection;
 
   /// Style of unformatted text; defaults to the body style.
   final TextStyle? base;
@@ -426,12 +501,74 @@ class _MarkdownTextState extends State<MarkdownText> {
   /// One recognizer per link target; they outlive rebuilds.
   final _taps = <String, TapGestureRecognizer>{};
 
+  /// One recognizer per highlight (by its range).
+  final _markTaps = <(int, int), TapGestureRecognizer>{};
+
   @override
   void dispose() {
-    for (final tap in _taps.values) {
+    for (final tap in [..._taps.values, ..._markTaps.values]) {
       tap.dispose();
     }
     super.dispose();
+  }
+
+  TapGestureRecognizer? _markTap(MdMark mark) {
+    final onTap = mark.onTap;
+    if (onTap == null) return null;
+    return _markTaps.putIfAbsent((
+      mark.start,
+      mark.end,
+    ), TapGestureRecognizer.new)..onTap = onTap;
+  }
+
+  /// [text] starting at [offset] of the whole text, split where
+  /// highlights begin and end.
+  InlineSpan _marked(
+    String text,
+    int offset,
+    TextStyle style,
+    GestureRecognizer? recognizer,
+  ) {
+    final end = offset + text.length;
+    final cuts = {
+      offset,
+      end,
+      for (final m in widget.marks) ...[m.start, m.end],
+    }.where((c) => c >= offset && c <= end).toList()..sort();
+    if (cuts.length == 2 &&
+        !widget.marks.any((m) => m.start <= offset && m.end >= end)) {
+      return TextSpan(text: text, style: style, recognizer: recognizer);
+    }
+    return TextSpan(
+      style: style,
+      children: [
+        for (var i = 0; i + 1 < cuts.length; i++)
+          _segment(
+            text.substring(cuts[i] - offset, cuts[i + 1] - offset),
+            cuts[i],
+            cuts[i + 1],
+            recognizer,
+          ),
+      ],
+    );
+  }
+
+  TextSpan _segment(
+    String text,
+    int from,
+    int to,
+    GestureRecognizer? recognizer,
+  ) {
+    MdMark? mark;
+    for (final m in widget.marks) {
+      if (m.start <= from && m.end >= to) mark = m;
+    }
+    if (mark == null) return TextSpan(text: text, recognizer: recognizer);
+    return TextSpan(
+      text: text,
+      style: TextStyle(backgroundColor: mark.color),
+      recognizer: recognizer ?? _markTap(mark),
+    );
   }
 
   TapGestureRecognizer _tap(String link) => _taps.putIfAbsent(
@@ -445,12 +582,15 @@ class _MarkdownTextState extends State<MarkdownText> {
     final scheme = style.scheme;
     final base = widget.base ?? style.body;
     final size = base.fontSize!;
+    var offset = 0;
     InlineSpan span(MdInline inline) {
       final link = inline.link;
       final text = markdownInlineStyle(inline, scheme, size);
       final recognizer = link == null ? null : _tap(link);
+      final start = offset;
+      offset += inline.text.length;
       if (!inline.image) {
-        return TextSpan(text: inline.text, style: text, recognizer: recognizer);
+        return _marked(inline.text, start, text, recognizer);
       }
       // Images are not loaded (offline, and only the file itself is
       // imported); their description stands in for them.
@@ -476,12 +616,15 @@ class _MarkdownTextState extends State<MarkdownText> {
       );
     }
 
-    return Text.rich(
+    final rich = Text.rich(
       TextSpan(
         style: base,
         children: [for (final i in widget.inlines) span(i)],
       ),
       textAlign: widget.align,
     );
+    final selection = widget.selection;
+    if (selection == null) return rich;
+    return SelectionListener(selectionNotifier: selection, child: rich);
   }
 }
