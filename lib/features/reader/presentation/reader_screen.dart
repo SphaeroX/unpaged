@@ -150,6 +150,8 @@ class ReaderScreen extends ConsumerWidget {
             fromHere: () => _texts(doc.value, current.index),
             fromStart: () => _texts(doc.value, 0),
             onStop: (block) => current.jumpTo?.call(block),
+            onMark: (block, start, end) =>
+                current.mark?.call(block, start, end),
           ),
           MenuEntry(
             icon: Icons.picture_as_pdf_outlined,
@@ -216,6 +218,9 @@ class _CurrentBlock {
 
   /// Shows a block at the top, for example where speed reading stopped.
   ValueChanged<int>? jumpTo;
+
+  /// Highlights a range of a block's text (from speed reading).
+  void Function(int block, int start, int end)? mark;
 }
 
 class _Unavailable extends StatelessWidget {
@@ -448,7 +453,17 @@ class _BlockListState extends ConsumerState<_BlockList> {
   Widget build(BuildContext context) {
     widget.current
       ..search = _search
-      ..jumpTo = _jumpTo;
+      ..jumpTo = _jumpTo
+      ..mark = (block, start, end) => unawaited(
+        _saveHighlight(
+          ref,
+          bookId: widget.bookId,
+          block: _blocks[block],
+          engineVersion: widget.doc.engineVersion,
+          start: start,
+          end: end,
+        ),
+      );
     final l10n = AppLocalizations.of(context);
     final start = _start;
     // Two slivers around a centre: the list starts at [start] without
@@ -539,29 +554,15 @@ class _TextBlock extends ConsumerWidget {
       text = await askForNote(context);
       if (text == null) return;
     }
-    final anchor = anchorFromSelection(
-      blockId: block.id,
-      text: block.text,
+    await _saveHighlight(
+      ref,
+      bookId: bookId,
+      block: block,
+      engineVersion: engineVersion,
       start: selection.start,
       end: selection.end,
+      note: text,
     );
-    await ref
-        .read(annotationRepositoryProvider)
-        .add(
-          bookId,
-          AnnotationDraft(
-            view: ReadingView.ebook,
-            page: block.page,
-            blockId: block.id,
-            start: anchor.start,
-            end: anchor.end,
-            quote: anchor.quote,
-            prefix: anchor.prefix,
-            suffix: anchor.suffix,
-            engineVersion: engineVersion,
-            note: text == null || text.trim().isEmpty ? null : text.trim(),
-          ),
-        );
   }
 
   /// The block text with marked ranges (start, end, colour) as coloured
@@ -722,4 +723,39 @@ class _Crop extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Stores a highlight of [start] to [end] of [block]'s text.
+Future<void> _saveHighlight(
+  WidgetRef ref, {
+  required String bookId,
+  required ReflowBlock block,
+  required int engineVersion,
+  required int start,
+  required int end,
+  String? note,
+}) {
+  final anchor = anchorFromSelection(
+    blockId: block.id,
+    text: block.text,
+    start: start,
+    end: end,
+  );
+  return ref
+      .read(annotationRepositoryProvider)
+      .add(
+        bookId,
+        AnnotationDraft(
+          view: ReadingView.ebook,
+          page: block.page,
+          blockId: block.id,
+          start: anchor.start,
+          end: anchor.end,
+          quote: anchor.quote,
+          prefix: anchor.prefix,
+          suffix: anchor.suffix,
+          engineVersion: engineVersion,
+          note: note == null || note.trim().isEmpty ? null : note.trim(),
+        ),
+      );
 }

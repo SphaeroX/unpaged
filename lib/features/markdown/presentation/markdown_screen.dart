@@ -126,6 +126,8 @@ class MarkdownScreen extends ConsumerWidget {
             fromHere: () => _texts(doc.value, actions.top),
             fromStart: () => _texts(doc.value, 0),
             onStop: (block) => actions.jumpTo?.call(block),
+            onMark: (block, start, end) =>
+                actions.mark?.call(block, start, end),
           ),
         ]),
       ),
@@ -159,6 +161,9 @@ class _Actions {
 
   /// Shows a block at the top, for example where speed reading stopped.
   ValueChanged<int>? jumpTo;
+
+  /// Highlights a range of a block's text (from speed reading).
+  void Function(int block, int start, int end)? mark;
 }
 
 class _BlockList extends ConsumerStatefulWidget {
@@ -401,7 +406,9 @@ class _BlockListState extends ConsumerState<_BlockList> {
   Widget build(BuildContext context) {
     widget.actions
       ..search = _search
-      ..jumpTo = _jumpTo;
+      ..jumpTo = _jumpTo
+      ..mark = (block, start, end) =>
+          unawaited(_highlight({block: (start, end)}));
     final settings =
         ref.watch(readerSettingsProvider).value ?? ReaderSettings.defaults;
     final style = MarkdownStyle.of(context, settings);

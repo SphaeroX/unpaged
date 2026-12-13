@@ -85,6 +85,8 @@
   "pause": "Pause",
   "focusBreaks": "Konzentrationspausen",
   "focusBreak": "Kurze Pause",
+  "highlightSentence": "Satz markieren",
+  "sentenceHighlighted": "Satz markiert",
   "previousWord": "Wort zurück",
   "nextWord": "Wort vor",
   "slower": "Langsamer",

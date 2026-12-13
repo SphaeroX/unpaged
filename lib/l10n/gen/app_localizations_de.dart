@@ -299,6 +299,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get focusBreak => 'Kurze Pause';
 
   @override
+  String get highlightSentence => 'Satz markieren';
+
+  @override
+  String get sentenceHighlighted => 'Satz markiert';
+
+  @override
   String get previousWord => 'Wort zurück';
 
   @override

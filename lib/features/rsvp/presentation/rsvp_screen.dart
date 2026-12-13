@@ -24,6 +24,7 @@ class RsvpScreen extends ConsumerStatefulWidget {
     required this.words,
     this.blocks,
     this.onStop,
+    this.onMarkSentence,
     super.key,
   });
 
@@ -34,6 +35,7 @@ class RsvpScreen extends ConsumerStatefulWidget {
     required List<String> words,
     List<int>? blocks,
     ValueChanged<int>? onStop,
+    void Function(int first, int last)? onMarkSentence,
   }) => Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => RsvpScreen(
@@ -41,6 +43,7 @@ class RsvpScreen extends ConsumerStatefulWidget {
         words: words,
         blocks: blocks,
         onStop: onStop,
+        onMarkSentence: onMarkSentence,
       ),
     ),
   );
@@ -55,6 +58,10 @@ class RsvpScreen extends ConsumerStatefulWidget {
   /// Gets the index of the word reached when reading pauses, reaches the
   /// end or is left, so the text behind can show that spot.
   final ValueChanged<int>? onStop;
+
+  /// Highlights the words `first` to `last` (the sentence being read) in
+  /// the text behind; `null` hides the button.
+  final void Function(int first, int last)? onMarkSentence;
 
   @override
   ConsumerState<RsvpScreen> createState() => _RsvpScreenState();
@@ -179,6 +186,23 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
     });
   }
 
+  void _markSentence() {
+    final (first, last) = rsvpSentenceRange(
+      widget.words,
+      widget.blocks,
+      _index,
+    );
+    widget.onMarkSentence?.call(first, last);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(AppLocalizations.of(context).sentenceHighlighted),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+  }
+
   void _changeSpeed(ExperimentalSettings Function(ExperimentalSettings) f) =>
       unawaited(ref.read(experimentalSettingsProvider.notifier).change(f));
 
@@ -248,6 +272,9 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
                         _changeSpeed((s) => s.copyWith(focusBreaks: on)),
                     onToggle: _toggle,
                     onGoTo: _goTo,
+                    onMark: widget.onMarkSentence == null
+                        ? null
+                        : _markSentence,
                     onPrevious: () => _goTo(_index - 1),
                     onNext: () => _goTo(_index + 1),
                     onSlower: () => _changeSpeed((s) => s.slower()),
@@ -332,6 +359,7 @@ class _Controls extends StatelessWidget {
     required this.onFocusBreaks,
     required this.onToggle,
     required this.onGoTo,
+    required this.onMark,
     required this.onPrevious,
     required this.onNext,
     required this.onSlower,
@@ -346,6 +374,7 @@ class _Controls extends StatelessWidget {
   final ValueChanged<bool> onFocusBreaks;
   final VoidCallback onToggle;
   final ValueChanged<int> onGoTo;
+  final VoidCallback? onMark;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
   final VoidCallback onSlower;
@@ -370,6 +399,8 @@ class _Controls extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
+              // Keeps play in the middle when the mark button is shown.
+              if (onMark != null) const SizedBox(width: 56),
               IconButton(
                 tooltip: l10n.previousWord,
                 icon: const Icon(Icons.skip_previous),
@@ -388,6 +419,14 @@ class _Controls extends StatelessWidget {
                 icon: const Icon(Icons.skip_next),
                 onPressed: onNext,
               ),
+              if (onMark != null) ...[
+                const SizedBox(width: 8),
+                IconButton(
+                  tooltip: l10n.highlightSentence,
+                  icon: const Icon(Icons.bookmark_add_outlined),
+                  onPressed: onMark,
+                ),
+              ],
             ],
           ),
           Row(

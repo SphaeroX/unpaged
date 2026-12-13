@@ -3,6 +3,7 @@
 library;
 
 final _space = RegExp(r'\s+');
+final _word = RegExp(r'\S+');
 final _letter = RegExp(r'[\p{L}\p{N}]', unicode: true);
 final _sentenceEnd = RegExp(r'[.!?…]["“”»«‘’)\]]*$');
 final _clauseEnd = RegExp(r'[,;:–—]["“”»«‘’)\]]*$');
@@ -18,18 +19,41 @@ List<String> rsvpWords(Iterable<String> texts) => [
 typedef RsvpPassage = ({int block, String text});
 
 /// The words of [passages] in reading order and, for each word, the index
-/// of the block it comes from (to show that block when reading stops).
-({List<String> words, List<int> blocks}) rsvpPassageWords(
+/// of the block it comes from (to show that block when reading stops) and
+/// where it starts in that block's text (to highlight it).
+({List<String> words, List<int> blocks, List<int> starts}) rsvpPassageWords(
   Iterable<RsvpPassage> passages,
 ) {
   final words = <String>[];
   final blocks = <int>[];
+  final starts = <int>[];
   for (final p in passages) {
-    final found = rsvpWords([p.text]);
-    words.addAll(found);
-    blocks.addAll(List.filled(found.length, p.block));
+    for (final m in _word.allMatches(p.text)) {
+      words.add(m[0]!);
+      blocks.add(p.block);
+      starts.add(m.start);
+    }
   }
-  return (words: words, blocks: blocks);
+  return (words: words, blocks: blocks, starts: starts);
+}
+
+/// First and last word of the sentence that [index] belongs to, within
+/// its block ([blocks] as from [rsvpPassageWords]).
+(int, int) rsvpSentenceRange(List<String> words, List<int>? blocks, int index) {
+  bool sameBlock(int a, int b) => blocks == null || blocks[a] == blocks[b];
+  var first = index;
+  while (first > 0 &&
+      sameBlock(first - 1, index) &&
+      !_sentenceEnd.hasMatch(words[first - 1])) {
+    first--;
+  }
+  var last = index;
+  while (last + 1 < words.length &&
+      sameBlock(last + 1, index) &&
+      !_sentenceEnd.hasMatch(words[last])) {
+    last++;
+  }
+  return (first, last);
 }
 
 /// Index of the anchor letter in [word]: slightly left of the middle of

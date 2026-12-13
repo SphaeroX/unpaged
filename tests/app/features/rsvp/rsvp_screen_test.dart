@@ -333,4 +333,43 @@ void main() {
     expect(find.text('1002 / 1002'), findsOneWidget);
     await env.unmount(tester);
   });
+
+  testWidgets('without a way to save, there is no button to mark', (
+    tester,
+  ) async {
+    await pumpRsvp(tester, ['Ein', 'Haus.']);
+
+    expect(find.byTooltip('Highlight sentence'), findsNothing);
+    await env.unmount(tester);
+  });
+
+  testWidgets('the sentence being read can be highlighted', (tester) async {
+    final marked = <(int, int)>[];
+    await tester.pumpWidget(
+      buildTestApp(
+        overrides: [
+          ...env.overrides,
+          screenAwakeChannelProvider.overrideWithValue(screenAwake),
+        ],
+        home: RsvpScreen(
+          title: 'Book',
+          words: const ['Es', 'regnet.', 'Wir', 'bleiben', 'hier.'],
+          blocks: const [0, 0, 0, 0, 0],
+          onMarkSentence: (first, last) => marked.add((first, last)),
+        ),
+      ),
+    );
+    await settleIo(tester);
+    await tester.tap(find.byTooltip('Next word'));
+    await tester.tap(find.byTooltip('Next word'));
+    await tester.tap(find.byTooltip('Next word'));
+    await tester.pump();
+
+    await tester.tap(find.byTooltip('Highlight sentence'));
+    await tester.pump();
+
+    expect(marked, [(2, 4)]);
+    expect(find.text('Sentence highlighted'), findsOneWidget);
+    await env.unmount(tester);
+  });
 }

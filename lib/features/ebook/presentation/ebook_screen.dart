@@ -156,6 +156,8 @@ class EbookScreen extends ConsumerWidget {
             fromHere: () => _texts(doc.value, actions.top),
             fromStart: () => _texts(doc.value, 0),
             onStop: (block) => actions.jumpTo?.call(block),
+            onMark: (block, start, end) =>
+                actions.mark?.call(block, start, end),
           ),
         ]),
       ),
@@ -193,6 +195,9 @@ class _Actions {
 
   /// Shows a block at the top, for example where speed reading stopped.
   ValueChanged<int>? jumpTo;
+
+  /// Highlights a range of a block's text (from speed reading).
+  void Function(int block, int start, int end)? mark;
 }
 
 class _BlockList extends ConsumerStatefulWidget {
@@ -390,6 +395,14 @@ class _BlockListState extends ConsumerState<_BlockList> {
     }
   }
 
+  void _mark(int block, int start, int end) => unawaited(
+    _highlight(
+      block,
+      TextSelection(baseOffset: start, extentOffset: end),
+      note: false,
+    ),
+  );
+
   Future<void> _highlight(
     int index,
     TextSelection selection, {
@@ -542,7 +555,8 @@ class _BlockListState extends ConsumerState<_BlockList> {
     widget.actions
       ..search = _search
       ..jumpTo = _jumpTo
-      ..contents = _contents;
+      ..contents = _contents
+      ..mark = _mark;
     final settings =
         ref.watch(readerSettingsProvider).value ?? ReaderSettings.defaults;
     final style = MarkdownStyle.of(context, settings);

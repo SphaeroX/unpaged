@@ -27,6 +27,7 @@ void main() {
 
       expect(read.words, ['Intro', 'The', 'quick', 'fox.']);
       expect(read.blocks, [0, 2, 2, 2]);
+      expect(read.starts, [0, 0, 4, 11]);
     });
   });
 
@@ -127,6 +128,25 @@ void main() {
     test('looks back at most 40 words', () {
       final long = List.filled(100, 'wort');
       expect(rsvpSentenceStart(long, 99), 60);
+    });
+  });
+
+  group('rsvpSentenceRange', () {
+    const words = ['Kapitel', 'Es', 'regnet.', 'Wir', 'bleiben', 'hier.'];
+    const blocks = [0, 1, 1, 1, 1, 1];
+
+    test('spans the sentence of a word', () {
+      expect(rsvpSentenceRange(words, blocks, 4), (3, 5));
+      expect(rsvpSentenceRange(words, blocks, 2), (1, 2));
+    });
+
+    test('stays inside the block of the word', () {
+      expect(rsvpSentenceRange(words, blocks, 0), (0, 0));
+      expect(rsvpSentenceRange(words, blocks, 1), (1, 2));
+    });
+
+    test('without blocks only sentence ends count', () {
+      expect(rsvpSentenceRange(words, null, 1), (0, 2));
     });
   });
 }

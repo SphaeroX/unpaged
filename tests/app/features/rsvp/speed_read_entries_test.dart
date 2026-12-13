@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:reflow_engine/reflow_engine.dart';
 import 'package:unpaged/core/database/app_database.dart';
 import 'package:unpaged/core/files/book_format.dart';
+import 'package:unpaged/features/annotations/data/annotation_repository.dart';
 import 'package:unpaged/features/ebook/domain/ebook_parser.dart';
 import 'package:unpaged/features/ebook/presentation/ebook_screen.dart';
 import 'package:unpaged/features/markdown/presentation/markdown_screen.dart';
@@ -112,6 +113,26 @@ void main() {
     return position?.blockId;
   }
 
+  /// Steps [steps] words ahead, highlights the sentence there and goes
+  /// back; gives the stored highlights as (block, start, end, quote).
+  Future<List<(String?, int, int, String)>> markSentence(
+    WidgetTester tester,
+    int steps,
+  ) async {
+    for (var i = 0; i < steps; i++) {
+      await tester.tap(find.byTooltip('Next word'));
+    }
+    await tester.pump();
+    await tester.tap(find.byTooltip('Highlight sentence'));
+    await settleIo(tester);
+    await tester.pageBack();
+    await settleIo(tester);
+    final list = await tester.runAsync(
+      () => AnnotationRepository(env.db).list('abc', ReadingView.ebook),
+    );
+    return [for (final a in list!) (a.blockId, a.start, a.end, a.quote)];
+  }
+
   List<String> shownWords(WidgetTester tester) =>
       tester.widget<RsvpScreen>(find.byType(RsvpScreen)).words;
 
@@ -201,6 +222,20 @@ void main() {
       await env.unmount(tester);
     });
 
+    testWidgets('the sentence being read can be highlighted', (tester) async {
+      await enableSpeedReading(tester);
+      await open(tester);
+      await chooseFromMenu(tester, 'Speed read');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('From the beginning'));
+      await settleIo(tester);
+
+      expect(await markSentence(tester, 3), [
+        ('p1b2', 0, 26, 'The quick brown fox jumps.'),
+      ]);
+      await env.unmount(tester);
+    });
+
     testWidgets('a selection is read on its own', (tester) async {
       await enableSpeedReading(tester);
       await open(tester);
@@ -248,6 +283,27 @@ void main() {
 
       await readAndLeave(tester, 3);
       expect(await savedBlock(tester), 'e2');
+      await env.unmount(tester);
+    });
+
+    testWidgets('the sentence being read can be highlighted', (tester) async {
+      await enableSpeedReading(tester);
+      await tester.runAsync(() => addBook(BookFormat.epub, bytes: epub));
+      await pump(
+        tester,
+        const EbookScreen(
+          bookId: 'abc',
+          title: 'Book',
+          format: BookFormat.epub,
+          initialBlockId: 'e1',
+        ),
+      );
+      await chooseFromMenu(tester, 'Speed read');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('From here'));
+      await settleIo(tester);
+
+      expect(await markSentence(tester, 4), [('e2', 0, 10, 'Vier fünf.')]);
       await env.unmount(tester);
     });
 
@@ -302,6 +358,20 @@ void main() {
 
       await readAndLeave(tester, 4);
       expect(await savedBlock(tester), 'm2');
+      await env.unmount(tester);
+    });
+
+    testWidgets('the sentence being read can be highlighted', (tester) async {
+      await enableSpeedReading(tester);
+      await open(tester);
+      await chooseFromMenu(tester, 'Speed read');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('From the beginning'));
+      await settleIo(tester);
+
+      expect(await markSentence(tester, 2), [
+        ('m1', 0, 19, 'Erster Absatz hier.'),
+      ]);
       await env.unmount(tester);
     });
 

@@ -295,6 +295,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get focusBreak => 'Short break';
 
   @override
+  String get highlightSentence => 'Highlight sentence';
+
+  @override
+  String get sentenceHighlighted => 'Sentence highlighted';
+
+  @override
   String get previousWord => 'Previous word';
 
   @override

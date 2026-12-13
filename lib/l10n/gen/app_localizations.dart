@@ -608,6 +608,18 @@ abstract class AppLocalizations {
   /// **'Short break'**
   String get focusBreak;
 
+  /// Button in speed reading: highlights the sentence being read in the text
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight sentence'**
+  String get highlightSentence;
+
+  /// No description provided for @sentenceHighlighted.
+  ///
+  /// In en, this message translates to:
+  /// **'Sentence highlighted'**
+  String get sentenceHighlighted;
+
   /// No description provided for @previousWord.
   ///
   /// In en, this message translates to:

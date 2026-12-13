@@ -15,7 +15,8 @@ bool watchSpeedReading(WidgetRef ref) =>
 /// The ⋮ entry "Speed read" while speed reading is switched on: asks
 /// whether to read from the top of the screen ([fromHere]) or the whole
 /// text ([fromStart]); both give the texts of the blocks in order. When
-/// reading pauses or is left, [onStop] gets the block reached.
+/// reading pauses or is left, [onStop] gets the block reached;
+/// [onMark] highlights a range (block, start, end) of a block's text.
 List<MenuEntry> speedReadEntries(
   BuildContext context,
   WidgetRef ref, {
@@ -23,6 +24,7 @@ List<MenuEntry> speedReadEntries(
   required List<RsvpPassage> Function() fromHere,
   required List<RsvpPassage> Function() fromStart,
   required ValueChanged<int> onStop,
+  void Function(int block, int start, int end)? onMark,
 }) => [
   if (watchSpeedReading(ref))
     MenuEntry(
@@ -38,6 +40,13 @@ List<MenuEntry> speedReadEntries(
           words: read.words,
           blocks: read.blocks,
           onStop: (word) => onStop(read.blocks[word]),
+          onMarkSentence: onMark == null
+              ? null
+              : (first, last) => onMark(
+                  read.blocks[first],
+                  read.starts[first],
+                  read.starts[last] + read.words[last].length,
+                ),
         );
       },
     ),
