@@ -53,14 +53,45 @@ int orpIndex(String word) {
 }
 
 /// How long [word] stays on screen at [wpm] words per minute: longer at
-/// the end of a sentence or clause and for long words.
-Duration rsvpDelay(String word, {required int wpm}) {
+/// the end of a paragraph, sentence or clause and for long words.
+Duration rsvpDelay(String word, {required int wpm, bool paragraphEnd = false}) {
   var factor = 1.0;
-  if (_sentenceEnd.hasMatch(word)) {
+  if (paragraphEnd) {
+    factor = 3;
+  } else if (_sentenceEnd.hasMatch(word)) {
     factor = 2;
   } else if (_clauseEnd.hasMatch(word)) {
     factor = 1.5;
   }
   if (_letter.allMatches(word).length > 8) factor *= 1.3;
   return Duration(milliseconds: (60000 / wpm * factor).round());
+}
+
+/// Reading time after which a focus break is due.
+const rsvpFocusBreakEvery = Duration(minutes: 1);
+
+/// How long a focus break lasts.
+const rsvpFocusBreakLength = Duration(milliseconds: 2500);
+
+/// Whether a focus break comes after [word], [read] after the last one:
+/// once a minute has passed, at the next end of a sentence or paragraph,
+/// so no sentence is cut.
+bool rsvpFocusBreakDue(
+  Duration read,
+  String word, {
+  bool paragraphEnd = false,
+}) =>
+    read >= rsvpFocusBreakEvery &&
+    (paragraphEnd || _sentenceEnd.hasMatch(word));
+
+/// Index of the first word of the sentence that [index] belongs to, at
+/// most 40 words back; shown again during a focus break.
+int rsvpSentenceStart(List<String> words, int index) {
+  var start = index;
+  while (start > 0 &&
+      index - start < 39 &&
+      !_sentenceEnd.hasMatch(words[start - 1])) {
+    start--;
+  }
+  return start;
 }

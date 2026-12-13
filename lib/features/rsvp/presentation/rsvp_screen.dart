@@ -19,22 +19,38 @@ const _anchorFlexAfter = 3;
 /// with its anchor letter (ORP) in red at a fixed point, so the eyes do
 /// not have to move along a line.
 class RsvpScreen extends ConsumerStatefulWidget {
-  const new({required this.title, required this.words, this.onStop, super.key});
+  const new({
+    required this.title,
+    required this.words,
+    this.blocks,
+    this.onStop,
+    super.key,
+  });
 
   /// Opens speed reading for [words] on top of the current screen.
   static Future<void> show(
     BuildContext context, {
     required String title,
     required List<String> words,
+    List<int>? blocks,
     ValueChanged<int>? onStop,
   }) => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => RsvpScreen(title: title, words: words, onStop: onStop),
+      builder: (_) => RsvpScreen(
+        title: title,
+        words: words,
+        blocks: blocks,
+        onStop: onStop,
+      ),
     ),
   );
 
   final String title;
   final List<String> words;
+
+  /// For each word, the block it comes from; the last word of a block
+  /// stays longer. Without it (a selection) there are no paragraphs.
+  final List<int>? blocks;
 
   /// Gets the index of the word reached when reading pauses, reaches the
   /// end or is left, so the text behind can show that spot.
@@ -47,14 +63,25 @@ class RsvpScreen extends ConsumerStatefulWidget {
 class _RsvpScreenState extends ConsumerState<RsvpScreen> {
   int _index = 0;
   Timer? _timer;
+
+  /// Reading time since the last focus break.
+  Duration _sinceBreak = Duration.zero;
+
+  /// Whether a focus break is showing.
+  bool _onBreak = false;
   late final ScreenAwakeChannel _screenAwake;
 
   bool get _playing => _timer != null;
 
-  int get _wpm =>
-      (ref.read(experimentalSettingsProvider).value ??
-              ExperimentalSettings.defaults)
-          .wordsPerMinute;
+  ExperimentalSettings get _settings =>
+      ref.read(experimentalSettingsProvider).value ??
+      ExperimentalSettings.defaults;
+
+  bool _paragraphEnd(int i) {
+    final blocks = widget.blocks;
+    if (blocks == null) return false;
+    return i + 1 >= blocks.length || blocks[i + 1] != blocks[i];
+  }
 
   @override
   void initState() {
@@ -76,24 +103,51 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
     } else {
       _timer?.cancel();
       _timer = null;
+      _onBreak = false;
     }
     unawaited(_screenAwake.keepOn(playing));
   }
 
   void _schedule() {
-    _timer = Timer(rsvpDelay(widget.words[_index], wpm: _wpm), _advance);
+    final delay = rsvpDelay(
+      widget.words[_index],
+      wpm: _settings.wordsPerMinute,
+      paragraphEnd: _paragraphEnd(_index),
+    );
+    _timer = Timer(delay, () => _advance(delay));
+  }
+
+  void _endBreak() {
+    if (!mounted) return;
+    setState(() {
+      _onBreak = false;
+      _sinceBreak = Duration.zero;
+      _index++;
+      _schedule();
+    });
   }
 
   void _stop() {
     if (widget.words.isNotEmpty) widget.onStop?.call(_index);
   }
 
-  void _advance() {
+  void _advance(Duration shown) {
     if (!mounted) return;
+    _sinceBreak += shown;
     setState(() {
       if (_index + 1 >= widget.words.length) {
         _setPlaying(false);
         _stop();
+        return;
+      }
+      if (_settings.focusBreaks &&
+          rsvpFocusBreakDue(
+            _sinceBreak,
+            widget.words[_index],
+            paragraphEnd: _paragraphEnd(_index),
+          )) {
+        _onBreak = true;
+        _timer = Timer(rsvpFocusBreakLength, _endBreak);
         return;
       }
       _index++;
@@ -119,6 +173,7 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
       _index = index.clamp(0, widget.words.length - 1);
       if (_playing) {
         _timer!.cancel();
+        _onBreak = false;
         _schedule();
       }
     });
@@ -142,10 +197,13 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
     final words = widget.words;
     final reader =
         ref.watch(readerSettingsProvider).value ?? ReaderSettings.defaults;
-    final wpm =
-        (ref.watch(experimentalSettingsProvider).value ??
-                ExperimentalSettings.defaults)
-            .wordsPerMinute;
+    final experimental =
+        ref.watch(experimentalSettingsProvider).value ??
+        ExperimentalSettings.defaults;
+    final wordStyle = Theme.of(context).textTheme.displaySmall!.copyWith(
+      fontFamily: reader.font.family,
+      fontSize: reader.fontSize * 1.8,
+    );
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       body: words.isEmpty
@@ -163,14 +221,20 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
                       behavior: HitTestBehavior.opaque,
                       onTap: _toggle,
                       child: Center(
-                        child: RsvpWordView(
-                          word: words[_index],
-                          style: Theme.of(context).textTheme.displaySmall!
-                              .copyWith(
+                        child: _onBreak
+                            ? _FocusBreakView(
+                                sentence: words
+                                    .sublist(
+                                      rsvpSentenceStart(words, _index),
+                                      _index + 1,
+                                    )
+                                    .join(' '),
                                 fontFamily: reader.font.family,
-                                fontSize: reader.fontSize * 1.8,
+                              )
+                            : RsvpWordView(
+                                word: words[_index],
+                                style: wordStyle,
                               ),
-                        ),
                       ),
                     ),
                   ),
@@ -178,7 +242,10 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
                     index: _index,
                     count: words.length,
                     playing: _playing,
-                    wpm: wpm,
+                    wpm: experimental.wordsPerMinute,
+                    focusBreaks: experimental.focusBreaks,
+                    onFocusBreaks: (on) =>
+                        _changeSpeed((s) => s.copyWith(focusBreaks: on)),
                     onToggle: _toggle,
                     onGoTo: _goTo,
                     onPrevious: () => _goTo(_index - 1),
@@ -261,6 +328,8 @@ class _Controls extends StatelessWidget {
     required this.count,
     required this.playing,
     required this.wpm,
+    required this.focusBreaks,
+    required this.onFocusBreaks,
     required this.onToggle,
     required this.onGoTo,
     required this.onPrevious,
@@ -273,6 +342,8 @@ class _Controls extends StatelessWidget {
   final int count;
   final bool playing;
   final int wpm;
+  final bool focusBreaks;
+  final ValueChanged<bool> onFocusBreaks;
   final VoidCallback onToggle;
   final ValueChanged<int> onGoTo;
   final VoidCallback onPrevious;
@@ -340,6 +411,48 @@ class _Controls extends StatelessWidget {
                 onPressed: onFaster,
               ),
             ],
+          ),
+          FilterChip(
+            label: Text(l10n.focusBreaks),
+            selected: focusBreaks,
+            onSelected: onFocusBreaks,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A focus break: a short rest with the sentence just read, so it can be
+/// taken in once more before reading goes on.
+class _FocusBreakView extends StatelessWidget {
+  const new({required this.sentence, required this.fontFamily});
+
+  final String sentence;
+  final String? fontFamily;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.self_improvement, color: theme.colorScheme.primary),
+          const SizedBox(height: 8),
+          Text(l10n.focusBreak, style: theme.textTheme.titleMedium),
+          const SizedBox(height: 16),
+          Text(
+            sentence,
+            textAlign: TextAlign.center,
+            maxLines: 4,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyLarge?.copyWith(
+              fontFamily: fontFamily,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),

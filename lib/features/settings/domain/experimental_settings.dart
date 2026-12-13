@@ -4,12 +4,17 @@ import 'package:flutter/foundation.dart';
 /// Immutable; changes return a copy.
 @immutable
 class ExperimentalSettings {
-  const new({required this.speedReading, required this.wordsPerMinute});
+  const new({
+    required this.speedReading,
+    required this.wordsPerMinute,
+    this.focusBreaks = true,
+  });
 
   /// Unknown or broken values fall back to [defaults].
   factory fromMap(Map<String, String> map) => defaults.copyWith(
     speedReading: bool.tryParse(map['speedReading'] ?? ''),
     wordsPerMinute: int.tryParse(map['wpm'] ?? ''),
+    focusBreaks: bool.tryParse(map['focusBreaks'] ?? ''),
   );
 
   static const defaults = ExperimentalSettings(
@@ -27,14 +32,21 @@ class ExperimentalSettings {
   /// Reading speed of speed reading.
   final int wordsPerMinute;
 
-  ExperimentalSettings copyWith({bool? speedReading, int? wordsPerMinute}) =>
-      ExperimentalSettings(
-        speedReading: speedReading ?? this.speedReading,
-        wordsPerMinute: (wordsPerMinute ?? this.wordsPerMinute).clamp(
-          minWordsPerMinute,
-          maxWordsPerMinute,
-        ),
-      );
+  /// Short breaks in speed reading about once a minute.
+  final bool focusBreaks;
+
+  ExperimentalSettings copyWith({
+    bool? speedReading,
+    int? wordsPerMinute,
+    bool? focusBreaks,
+  }) => ExperimentalSettings(
+    speedReading: speedReading ?? this.speedReading,
+    focusBreaks: focusBreaks ?? this.focusBreaks,
+    wordsPerMinute: (wordsPerMinute ?? this.wordsPerMinute).clamp(
+      minWordsPerMinute,
+      maxWordsPerMinute,
+    ),
+  );
 
   ExperimentalSettings faster() =>
       copyWith(wordsPerMinute: wordsPerMinute + wordsPerMinuteStep);
@@ -44,14 +56,16 @@ class ExperimentalSettings {
   Map<String, String> toMap() => {
     'speedReading': '$speedReading',
     'wpm': '$wordsPerMinute',
+    'focusBreaks': '$focusBreaks',
   };
 
   @override
   bool operator ==(Object other) =>
       other is ExperimentalSettings &&
       other.speedReading == speedReading &&
-      other.wordsPerMinute == wordsPerMinute;
+      other.wordsPerMinute == wordsPerMinute &&
+      other.focusBreaks == focusBreaks;
 
   @override
-  int get hashCode => Object.hash(speedReading, wordsPerMinute);
+  int get hashCode => Object.hash(speedReading, wordsPerMinute, focusBreaks);
 }

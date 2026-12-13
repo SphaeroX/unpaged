@@ -73,11 +73,60 @@ void main() {
       expect(rsvpDelay('Haus:', wpm: 300), const Duration(milliseconds: 300));
     });
 
+    test('the end of a paragraph pauses three beats', () {
+      expect(
+        rsvpDelay('Haus.', wpm: 300, paragraphEnd: true),
+        const Duration(milliseconds: 600),
+      );
+      expect(
+        rsvpDelay('Haus', wpm: 300, paragraphEnd: true),
+        const Duration(milliseconds: 600),
+      );
+    });
+
     test('long words stay a little longer', () {
       expect(
         rsvpDelay('Bibliothekar', wpm: 300),
         const Duration(milliseconds: 260),
       );
+    });
+  });
+
+  group('focus breaks', () {
+    const due = rsvpFocusBreakEvery;
+    const early = Duration(seconds: 59);
+
+    test('come after about a minute of reading, at the end of a sentence', () {
+      expect(rsvpFocusBreakDue(due, 'Haus.'), isTrue);
+      expect(rsvpFocusBreakDue(early, 'Haus.'), isFalse);
+    });
+
+    test('never cut a sentence', () {
+      expect(rsvpFocusBreakDue(due, 'Haus'), isFalse);
+      expect(rsvpFocusBreakDue(due, 'Haus,'), isFalse);
+    });
+
+    test('may come at the end of a paragraph without a full stop', () {
+      expect(rsvpFocusBreakDue(due, 'Kapitel', paragraphEnd: true), isTrue);
+    });
+
+    test('are short', () {
+      expect(rsvpFocusBreakLength, const Duration(milliseconds: 2500));
+    });
+  });
+
+  group('rsvpSentenceStart', () {
+    const words = ['Es', 'regnet.', 'Wir', 'bleiben', 'hier.'];
+
+    test('finds the first word of the sentence of a word', () {
+      expect(rsvpSentenceStart(words, 4), 2);
+      expect(rsvpSentenceStart(words, 2), 2);
+      expect(rsvpSentenceStart(words, 1), 0);
+    });
+
+    test('looks back at most 40 words', () {
+      final long = List.filled(100, 'wort');
+      expect(rsvpSentenceStart(long, 99), 60);
     });
   });
 }

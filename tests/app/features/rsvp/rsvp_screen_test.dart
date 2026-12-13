@@ -27,6 +27,7 @@ void main() {
     WidgetTester tester,
     List<String> words, {
     ValueChanged<int>? onStop,
+    List<int>? blocks,
   }) async {
     await tester.pumpWidget(
       buildTestApp(
@@ -34,7 +35,12 @@ void main() {
           ...env.overrides,
           screenAwakeChannelProvider.overrideWithValue(screenAwake),
         ],
-        home: RsvpScreen(title: 'Book', words: words, onStop: onStop),
+        home: RsvpScreen(
+          title: 'Book',
+          words: words,
+          blocks: blocks,
+          onStop: onStop,
+        ),
       ),
     );
     await settleIo(tester);
@@ -251,6 +257,80 @@ void main() {
 
     expect(stops, [2]);
     expect(find.text('open'), findsOneWidget);
+    await env.unmount(tester);
+  });
+
+  testWidgets('the last word of a paragraph stays longer', (tester) async {
+    await pumpRsvp(tester, ['Kapitel', 'Es', 'regnet.'], blocks: [0, 1, 1]);
+
+    await tester.tap(find.byTooltip('Play'));
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('1 / 3'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('2 / 3'), findsOneWidget);
+    await env.unmount(tester);
+  });
+
+  Future<void> setSpeed(WidgetTester tester, {bool focusBreaks = true}) =>
+      tester.runAsync(
+        () => ExperimentalSettingsRepository(env.db).save(
+          ExperimentalSettings(
+            speedReading: true,
+            wordsPerMinute: 1000,
+            focusBreaks: focusBreaks,
+          ),
+        ),
+      );
+
+  /// A minute of reading at 1000 wpm, then the end of the sentence.
+  final minute = [...List.filled(1000, 'wort'), 'Ende.', 'Weiter'];
+
+  testWidgets('after about a minute a short focus break shows the sentence', (
+    tester,
+  ) async {
+    await setSpeed(tester);
+    await pumpRsvp(tester, [
+      'Vorher.',
+      'Es',
+      ...List.filled(998, 'wort'),
+      'Ende.',
+      'Weiter',
+    ]);
+
+    await tester.tap(find.byTooltip('Play'));
+    await tester.pump(const Duration(seconds: 60));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('Short break'), findsOneWidget);
+    expect(find.textContaining('wort wort Ende.'), findsOneWidget);
+    expect(find.byTooltip('Pause'), findsOneWidget);
+    expect(find.text('1001 / 1002'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 2500));
+    expect(find.text('Short break'), findsNothing);
+    expect(find.text('1002 / 1002'), findsOneWidget);
+    await env.unmount(tester);
+  });
+
+  testWidgets('focus breaks can be switched off and that is kept', (
+    tester,
+  ) async {
+    await setSpeed(tester);
+    await pumpRsvp(tester, minute);
+
+    await tester.tap(find.text('Focus breaks'));
+    await settleIo(tester);
+    final saved = await tester.runAsync(
+      () => ExperimentalSettingsRepository(env.db).load(),
+    );
+    expect(saved?.focusBreaks, isFalse);
+
+    await tester.tap(find.byTooltip('Play'));
+    await tester.pump(const Duration(seconds: 60));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Short break'), findsNothing);
+    expect(find.text('1002 / 1002'), findsOneWidget);
     await env.unmount(tester);
   });
 }

@@ -13,6 +13,13 @@ void main() {
       expect(ExperimentalSettings.defaults.wordsPerMinute, 300);
     });
 
+    test('focus breaks are on by default and are kept', () {
+      expect(ExperimentalSettings.defaults.focusBreaks, isTrue);
+      final off = ExperimentalSettings.defaults.copyWith(focusBreaks: false);
+      expect(off.focusBreaks, isFalse);
+      expect(ExperimentalSettings.fromMap(off.toMap()), off);
+    });
+
     test('the reading speed moves in steps of 50 between 100 and 1000', () {
       const s = ExperimentalSettings.defaults;
       expect(s.faster().wordsPerMinute, 350);

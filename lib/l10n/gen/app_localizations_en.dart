@@ -289,6 +289,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pause => 'Pause';
 
   @override
+  String get focusBreaks => 'Focus breaks';
+
+  @override
+  String get focusBreak => 'Short break';
+
+  @override
   String get previousWord => 'Previous word';
 
   @override

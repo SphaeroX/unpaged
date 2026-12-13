@@ -293,6 +293,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get pause => 'Pause';
 
   @override
+  String get focusBreaks => 'Konzentrationspausen';
+
+  @override
+  String get focusBreak => 'Kurze Pause';
+
+  @override
   String get previousWord => 'Wort zurück';
 
   @override

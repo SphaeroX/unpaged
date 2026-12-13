@@ -83,6 +83,8 @@
   "wordPosition": "{current} / {total}",
   "play": "Abspielen",
   "pause": "Pause",
+  "focusBreaks": "Konzentrationspausen",
+  "focusBreak": "Kurze Pause",
   "previousWord": "Wort zurück",
   "nextWord": "Wort vor",
   "slower": "Langsamer",

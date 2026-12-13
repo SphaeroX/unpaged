@@ -596,6 +596,18 @@ abstract class AppLocalizations {
   /// **'Pause'**
   String get pause;
 
+  /// Chip in speed reading: about once a minute a short break at the end of a sentence
+  ///
+  /// In en, this message translates to:
+  /// **'Focus breaks'**
+  String get focusBreaks;
+
+  /// Shown during a focus break in speed reading, above the sentence just read
+  ///
+  /// In en, this message translates to:
+  /// **'Short break'**
+  String get focusBreak;
+
   /// No description provided for @previousWord.
   ///
   /// In en, this message translates to:

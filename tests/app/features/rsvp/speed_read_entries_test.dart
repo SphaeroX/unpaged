@@ -238,6 +238,13 @@ void main() {
       await settleIo(tester);
 
       expect(shownWords(tester), ['Eins', 'zwei', 'drei.', 'Vier', 'fünf.']);
+      expect(tester.widget<RsvpScreen>(find.byType(RsvpScreen)).blocks, [
+        1,
+        1,
+        1,
+        2,
+        2,
+      ]);
 
       await readAndLeave(tester, 3);
       expect(await savedBlock(tester), 'e2');

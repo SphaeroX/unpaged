@@ -36,6 +36,7 @@ List<MenuEntry> speedReadEntries(
           context,
           title: title,
           words: read.words,
+          blocks: read.blocks,
           onStop: (word) => onStop(read.blocks[word]),
         );
       },
