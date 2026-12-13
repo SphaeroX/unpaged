@@ -14,22 +14,30 @@ bool watchSpeedReading(WidgetRef ref) =>
 
 /// The ⋮ entry "Speed read" while speed reading is switched on: asks
 /// whether to read from the top of the screen ([fromHere]) or the whole
-/// text ([fromStart]); both give the texts of the blocks in order.
+/// text ([fromStart]); both give the texts of the blocks in order. When
+/// reading pauses or is left, [onStop] gets the block reached.
 List<MenuEntry> speedReadEntries(
   BuildContext context,
   WidgetRef ref, {
   required String title,
-  required List<String> Function() fromHere,
-  required List<String> Function() fromStart,
+  required List<RsvpPassage> Function() fromHere,
+  required List<RsvpPassage> Function() fromStart,
+  required ValueChanged<int> onStop,
 }) => [
   if (watchSpeedReading(ref))
     MenuEntry(
       icon: Icons.speed,
       label: AppLocalizations.of(context).speedRead,
       onSelected: () async {
-        final texts = await _choose(context, fromHere, fromStart);
-        if (texts == null || !context.mounted) return;
-        await openSpeedReading(context, title: title, texts: texts);
+        final passages = await _choose(context, fromHere, fromStart);
+        if (passages == null || !context.mounted) return;
+        final read = rsvpPassageWords(passages);
+        await RsvpScreen.show(
+          context,
+          title: title,
+          words: read.words,
+          onStop: (word) => onStop(read.blocks[word]),
+        );
       },
     ),
 ];
@@ -60,11 +68,11 @@ List<ContextMenuButtonItem> speedReadSelectionItems(
     ),
 ];
 
-Future<List<String>?> _choose(
+Future<List<RsvpPassage>?> _choose(
   BuildContext context,
-  List<String> Function() fromHere,
-  List<String> Function() fromStart,
-) => showModalBottomSheet<List<String>>(
+  List<RsvpPassage> Function() fromHere,
+  List<RsvpPassage> Function() fromStart,
+) => showModalBottomSheet<List<RsvpPassage>>(
   context: context,
   showDragHandle: true,
   builder: (context) {

@@ -12,6 +12,7 @@ import 'package:unpaged/features/markdown/domain/markdown_search.dart';
 import 'package:unpaged/features/markdown/presentation/markdown_view.dart';
 import 'package:unpaged/features/progress/data/reading_position_repository.dart';
 import 'package:unpaged/features/progress/domain/reading_position.dart';
+import 'package:unpaged/features/rsvp/domain/rsvp.dart';
 import 'package:unpaged/features/rsvp/presentation/speed_read_entries.dart';
 import 'package:unpaged/features/search/presentation/search_screen.dart';
 import 'package:unpaged/features/settings/domain/reader_settings.dart';
@@ -49,8 +50,9 @@ class MarkdownScreen extends ConsumerWidget {
   final String title;
 
   /// The texts of the blocks from [from] on.
-  static List<String> _texts(MarkdownDocument? doc, int from) => [
-    for (final b in doc?.blocks.skip(from) ?? const <MdBlock>[]) blockText(b),
+  static List<RsvpPassage> _texts(MarkdownDocument? doc, int from) => [
+    for (final (i, b) in (doc?.blocks ?? const <MdBlock>[]).indexed)
+      if (i >= from) (block: i, text: blockText(b)),
   ];
 
   @override
@@ -79,6 +81,7 @@ class MarkdownScreen extends ConsumerWidget {
             title: title,
             fromHere: () => _texts(doc.value, actions.top),
             fromStart: () => _texts(doc.value, 0),
+            onStop: (block) => actions.jumpTo?.call(block),
           ),
         ]),
       ),
@@ -109,6 +112,9 @@ class _Actions {
 
   /// Index of the block at the top, for speed reading from there.
   int top = 0;
+
+  /// Shows a block at the top, for example where speed reading stopped.
+  ValueChanged<int>? jumpTo;
 }
 
 class _BlockList extends ConsumerStatefulWidget {
@@ -264,7 +270,9 @@ class _BlockListState extends ConsumerState<_BlockList> {
 
   @override
   Widget build(BuildContext context) {
-    widget.actions.search = _search;
+    widget.actions
+      ..search = _search
+      ..jumpTo = _jumpTo;
     final settings =
         ref.watch(readerSettingsProvider).value ?? ReaderSettings.defaults;
     final style = MarkdownStyle.of(context, settings);

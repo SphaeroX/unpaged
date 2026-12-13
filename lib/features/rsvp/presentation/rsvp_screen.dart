@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:unpaged/core/platform/screen_awake_channel.dart';
 import 'package:unpaged/features/rsvp/domain/rsvp.dart';
 import 'package:unpaged/features/settings/domain/experimental_settings.dart';
 import 'package:unpaged/features/settings/domain/reader_settings.dart';
@@ -18,21 +19,26 @@ const _anchorFlexAfter = 3;
 /// with its anchor letter (ORP) in red at a fixed point, so the eyes do
 /// not have to move along a line.
 class RsvpScreen extends ConsumerStatefulWidget {
-  const new({required this.title, required this.words, super.key});
+  const new({required this.title, required this.words, this.onStop, super.key});
 
   /// Opens speed reading for [words] on top of the current screen.
   static Future<void> show(
     BuildContext context, {
     required String title,
     required List<String> words,
+    ValueChanged<int>? onStop,
   }) => Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => RsvpScreen(title: title, words: words),
+      builder: (_) => RsvpScreen(title: title, words: words, onStop: onStop),
     ),
   );
 
   final String title;
   final List<String> words;
+
+  /// Gets the index of the word reached when reading pauses, reaches the
+  /// end or is left, so the text behind can show that spot.
+  final ValueChanged<int>? onStop;
 
   @override
   ConsumerState<RsvpScreen> createState() => _RsvpScreenState();
@@ -41,6 +47,7 @@ class RsvpScreen extends ConsumerStatefulWidget {
 class _RsvpScreenState extends ConsumerState<RsvpScreen> {
   int _index = 0;
   Timer? _timer;
+  late final ScreenAwakeChannel _screenAwake;
 
   bool get _playing => _timer != null;
 
@@ -50,20 +57,43 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
           .wordsPerMinute;
 
   @override
+  void initState() {
+    super.initState();
+    _screenAwake = ref.read(screenAwakeChannelProvider);
+  }
+
+  @override
   void dispose() {
+    if (_playing) unawaited(_screenAwake.keepOn(false));
     _timer?.cancel();
     super.dispose();
+  }
+
+  /// While words play, the screen must not turn off.
+  void _setPlaying(bool playing) {
+    if (playing) {
+      _schedule();
+    } else {
+      _timer?.cancel();
+      _timer = null;
+    }
+    unawaited(_screenAwake.keepOn(playing));
   }
 
   void _schedule() {
     _timer = Timer(rsvpDelay(widget.words[_index], wpm: _wpm), _advance);
   }
 
+  void _stop() {
+    if (widget.words.isNotEmpty) widget.onStop?.call(_index);
+  }
+
   void _advance() {
     if (!mounted) return;
     setState(() {
       if (_index + 1 >= widget.words.length) {
-        _timer = null;
+        _setPlaying(false);
+        _stop();
         return;
       }
       _index++;
@@ -74,13 +104,13 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
   void _toggle() {
     setState(() {
       if (_playing) {
-        _timer!.cancel();
-        _timer = null;
+        _setPlaying(false);
+        _stop();
         return;
       }
       // At the end, playing starts over.
       if (_index + 1 >= widget.words.length) _index = 0;
-      _schedule();
+      _setPlaying(true);
     });
   }
 
@@ -99,6 +129,15 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _stop();
+      },
+      child: _scaffold(context),
+    );
+  }
+
+  Widget _scaffold(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final words = widget.words;
     final reader =

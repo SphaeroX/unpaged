@@ -20,6 +20,7 @@ import 'package:unpaged/features/ebook/presentation/ebook_block_view.dart';
 import 'package:unpaged/features/markdown/presentation/markdown_view.dart';
 import 'package:unpaged/features/progress/data/reading_position_repository.dart';
 import 'package:unpaged/features/progress/domain/reading_position.dart';
+import 'package:unpaged/features/rsvp/domain/rsvp.dart';
 import 'package:unpaged/features/rsvp/presentation/speed_read_entries.dart';
 import 'package:unpaged/features/search/domain/text_search.dart';
 import 'package:unpaged/features/search/presentation/search_hit_bar.dart';
@@ -111,9 +112,9 @@ class EbookScreen extends ConsumerWidget {
 
   /// The texts of the blocks from [from] on; pictures, tables and rules
   /// have none.
-  static List<String> _texts(EbookDocument? doc, int from) => [
-    for (final b in doc?.blocks.skip(from) ?? const <EbookBlock>[])
-      if (b.hasText) b.text,
+  static List<RsvpPassage> _texts(EbookDocument? doc, int from) => [
+    for (final (i, b) in (doc?.blocks ?? const <EbookBlock>[]).indexed)
+      if (i >= from && b.hasText) (block: i, text: b.text),
   ];
 
   @override
@@ -154,6 +155,7 @@ class EbookScreen extends ConsumerWidget {
             title: title,
             fromHere: () => _texts(doc.value, actions.top),
             fromStart: () => _texts(doc.value, 0),
+            onStop: (block) => actions.jumpTo?.call(block),
           ),
         ]),
       ),
@@ -188,6 +190,9 @@ class _Actions {
 
   /// Index of the block at the top, for speed reading from there.
   int top = 0;
+
+  /// Shows a block at the top, for example where speed reading stopped.
+  ValueChanged<int>? jumpTo;
 }
 
 class _BlockList extends ConsumerStatefulWidget {
@@ -536,6 +541,7 @@ class _BlockListState extends ConsumerState<_BlockList> {
   Widget build(BuildContext context) {
     widget.actions
       ..search = _search
+      ..jumpTo = _jumpTo
       ..contents = _contents;
     final settings =
         ref.watch(readerSettingsProvider).value ?? ReaderSettings.defaults;

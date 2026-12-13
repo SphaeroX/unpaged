@@ -36,6 +36,8 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler(PdfShare(this))
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ExternalLink.CHANNEL)
             .setMethodCallHandler(ExternalLink(this))
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ScreenAwake.CHANNEL)
+            .setMethodCallHandler(ScreenAwake(this))
     }
 
     override fun onNewIntent(intent: Intent) {

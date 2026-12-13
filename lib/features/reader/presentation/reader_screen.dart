@@ -20,6 +20,7 @@ import 'package:unpaged/features/progress/data/reading_position_repository.dart'
 import 'package:unpaged/features/progress/domain/reading_position.dart';
 import 'package:unpaged/features/reflow/data/reflow_store.dart';
 import 'package:unpaged/features/reflow/domain/reflow_scheduler.dart';
+import 'package:unpaged/features/rsvp/domain/rsvp.dart';
 import 'package:unpaged/features/rsvp/presentation/speed_read_entries.dart';
 import 'package:unpaged/features/search/domain/text_search.dart';
 import 'package:unpaged/features/search/presentation/search_hit_bar.dart';
@@ -86,9 +87,9 @@ class ReaderScreen extends ConsumerWidget {
   }
 
   /// The texts of the blocks from [from] on; regions have none.
-  static List<String> _texts(ReflowDocument? doc, int from) => [
-    for (final b in doc?.blocks.skip(from) ?? const <ReflowBlock>[])
-      if (!b.type.isRegion) b.text,
+  static List<RsvpPassage> _texts(ReflowDocument? doc, int from) => [
+    for (final (i, b) in (doc?.blocks ?? const <ReflowBlock>[]).indexed)
+      if (i >= from && !b.type.isRegion) (block: i, text: b.text),
   ];
 
   @override
@@ -148,6 +149,7 @@ class ReaderScreen extends ConsumerWidget {
             title: title,
             fromHere: () => _texts(doc.value, current.index),
             fromStart: () => _texts(doc.value, 0),
+            onStop: (block) => current.jumpTo?.call(block),
           ),
           MenuEntry(
             icon: Icons.picture_as_pdf_outlined,
@@ -211,6 +213,9 @@ class _CurrentBlock {
   /// Index of the block at the top, for speed reading from there.
   int index = 0;
   VoidCallback? search;
+
+  /// Shows a block at the top, for example where speed reading stopped.
+  ValueChanged<int>? jumpTo;
 }
 
 class _Unavailable extends StatelessWidget {
@@ -441,7 +446,9 @@ class _BlockListState extends ConsumerState<_BlockList> {
 
   @override
   Widget build(BuildContext context) {
-    widget.current.search = _search;
+    widget.current
+      ..search = _search
+      ..jumpTo = _jumpTo;
     final l10n = AppLocalizations.of(context);
     final start = _start;
     // Two slivers around a centre: the list starts at [start] without

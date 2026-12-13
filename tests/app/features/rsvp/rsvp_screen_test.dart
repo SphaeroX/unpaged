@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Scaffold, Theme;
+import 'package:mocktail/mocktail.dart';
+import 'package:unpaged/core/platform/screen_awake_channel.dart';
 import 'package:unpaged/features/rsvp/presentation/rsvp_screen.dart';
 import 'package:unpaged/features/settings/data/experimental_settings_repository.dart';
 import 'package:unpaged/features/settings/domain/experimental_settings.dart';
@@ -8,17 +10,31 @@ import 'package:unpaged/features/settings/domain/experimental_settings.dart';
 import '../../helpers/test_app.dart';
 import '../../helpers/test_env.dart';
 
+class _MockScreenAwake extends Mock implements ScreenAwakeChannel;
+
 void main() {
   late TestEnv env;
+  late _MockScreenAwake screenAwake;
 
-  setUp(() => env = TestEnv());
+  setUp(() {
+    env = TestEnv();
+    screenAwake = _MockScreenAwake();
+    when(() => screenAwake.keepOn(any())).thenAnswer((_) async {});
+  });
   tearDown(() => env.dispose());
 
-  Future<void> pumpRsvp(WidgetTester tester, List<String> words) async {
+  Future<void> pumpRsvp(
+    WidgetTester tester,
+    List<String> words, {
+    ValueChanged<int>? onStop,
+  }) async {
     await tester.pumpWidget(
       buildTestApp(
-        overrides: env.overrides,
-        home: RsvpScreen(title: 'Book', words: words),
+        overrides: [
+          ...env.overrides,
+          screenAwakeChannelProvider.overrideWithValue(screenAwake),
+        ],
+        home: RsvpScreen(title: 'Book', words: words, onStop: onStop),
       ),
     );
     await settleIo(tester);
@@ -141,6 +157,100 @@ void main() {
 
     expect(find.text('There is no text to read here.'), findsOneWidget);
     expect(find.byTooltip('Play'), findsNothing);
+    await env.unmount(tester);
+  });
+
+  testWidgets('the screen stays on while playing', (tester) async {
+    await pumpRsvp(tester, ['Ein', 'Haus', 'steht.']);
+    verifyNever(() => screenAwake.keepOn(true));
+
+    await tester.tap(find.byTooltip('Play'));
+    await tester.pump();
+    verify(() => screenAwake.keepOn(true)).called(1);
+
+    await tester.tap(find.byTooltip('Pause'));
+    await tester.pump();
+    verify(() => screenAwake.keepOn(false)).called(1);
+    await env.unmount(tester);
+  });
+
+  testWidgets('the screen may turn off again at the last word', (tester) async {
+    await pumpRsvp(tester, ['Ein', 'Haus']);
+
+    await tester.tap(find.byTooltip('Play'));
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(find.byTooltip('Play'), findsOneWidget);
+    verify(() => screenAwake.keepOn(false)).called(1);
+    await env.unmount(tester);
+  });
+
+  testWidgets('leaving speed reading lets the screen turn off', (tester) async {
+    await pumpRsvp(tester, ['Ein', 'Haus', 'steht.']);
+    await tester.tap(find.byTooltip('Play'));
+    await tester.pump();
+
+    await env.unmount(tester);
+
+    verify(() => screenAwake.keepOn(false)).called(1);
+  });
+
+  testWidgets('pausing reports the word reached', (tester) async {
+    final stops = <int>[];
+    await pumpRsvp(tester, ['Ein', 'Haus', 'steht.'], onStop: stops.add);
+
+    await tester.tap(find.byTooltip('Play'));
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.tap(find.byTooltip('Pause'));
+    await tester.pump();
+
+    expect(stops, [1]);
+    await env.unmount(tester);
+  });
+
+  testWidgets('the last word reports the end', (tester) async {
+    final stops = <int>[];
+    await pumpRsvp(tester, ['Ein', 'Haus'], onStop: stops.add);
+
+    await tester.tap(find.byTooltip('Play'));
+    await tester.pump(const Duration(seconds: 2));
+
+    expect(stops, [1]);
+    await env.unmount(tester);
+  });
+
+  testWidgets('going back reports the word reached', (tester) async {
+    final stops = <int>[];
+    await tester.pumpWidget(
+      buildTestApp(
+        overrides: [
+          ...env.overrides,
+          screenAwakeChannelProvider.overrideWithValue(screenAwake),
+        ],
+        home: Builder(
+          builder: (context) => GestureDetector(
+            onTap: () => RsvpScreen.show(
+              context,
+              title: 'Book',
+              words: const ['Ein', 'Haus', 'steht.'],
+              onStop: stops.add,
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await settleIo(tester);
+    await tester.tap(find.byTooltip('Next word'));
+    await tester.tap(find.byTooltip('Next word'));
+    await tester.pump();
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    expect(stops, [2]);
+    expect(find.text('open'), findsOneWidget);
     await env.unmount(tester);
   });
 }

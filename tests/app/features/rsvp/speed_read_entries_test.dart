@@ -10,6 +10,8 @@ import 'package:unpaged/core/files/book_format.dart';
 import 'package:unpaged/features/ebook/domain/ebook_parser.dart';
 import 'package:unpaged/features/ebook/presentation/ebook_screen.dart';
 import 'package:unpaged/features/markdown/presentation/markdown_screen.dart';
+import 'package:unpaged/features/progress/data/reading_position_repository.dart';
+import 'package:unpaged/features/progress/domain/reading_position.dart';
 import 'package:unpaged/features/reader/presentation/reader_screen.dart';
 import 'package:unpaged/features/rsvp/presentation/rsvp_screen.dart';
 import 'package:unpaged/features/settings/data/experimental_settings_repository.dart';
@@ -93,6 +95,23 @@ void main() {
     await settleIo(tester);
   }
 
+  /// Steps [steps] words ahead in speed reading, then goes back.
+  Future<void> readAndLeave(WidgetTester tester, int steps) async {
+    for (var i = 0; i < steps; i++) {
+      await tester.tap(find.byTooltip('Next word'));
+    }
+    await tester.pump();
+    await tester.pageBack();
+    await settleIo(tester);
+  }
+
+  Future<String?> savedBlock(WidgetTester tester) async {
+    final position = await tester.runAsync(
+      () => ReadingPositionRepository(env.db).load('abc', ReadingView.ebook),
+    );
+    return position?.blockId;
+  }
+
   List<String> shownWords(WidgetTester tester) =>
       tester.widget<RsvpScreen>(find.byType(RsvpScreen)).words;
 
@@ -165,6 +184,23 @@ void main() {
       await env.unmount(tester);
     });
 
+    testWidgets('going back shows the block of the word reached', (
+      tester,
+    ) async {
+      await enableSpeedReading(tester);
+      await open(tester);
+      await chooseFromMenu(tester, 'Speed read');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('From the beginning'));
+      await settleIo(tester);
+
+      await readAndLeave(tester, 2);
+
+      expect(find.byType(RsvpScreen), findsNothing);
+      expect(await savedBlock(tester), 'p1b2');
+      await env.unmount(tester);
+    });
+
     testWidgets('a selection is read on its own', (tester) async {
       await enableSpeedReading(tester);
       await open(tester);
@@ -202,6 +238,9 @@ void main() {
       await settleIo(tester);
 
       expect(shownWords(tester), ['Eins', 'zwei', 'drei.', 'Vier', 'fünf.']);
+
+      await readAndLeave(tester, 3);
+      expect(await savedBlock(tester), 'e2');
       await env.unmount(tester);
     });
 
@@ -253,6 +292,9 @@ void main() {
         'Punkt',
         'eins',
       ]);
+
+      await readAndLeave(tester, 4);
+      expect(await savedBlock(tester), 'm2');
       await env.unmount(tester);
     });
 

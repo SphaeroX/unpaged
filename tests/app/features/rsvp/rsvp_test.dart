@@ -18,6 +18,18 @@ void main() {
     });
   });
 
+  group('rsvpPassageWords', () {
+    test('knows for each word the block it comes from', () {
+      final read = rsvpPassageWords([
+        (block: 0, text: 'Intro'),
+        (block: 2, text: 'The quick  fox.'),
+      ]);
+
+      expect(read.words, ['Intro', 'The', 'quick', 'fox.']);
+      expect(read.blocks, [0, 2, 2, 2]);
+    });
+  });
+
   group('orpIndex', () {
     test('lies slightly left of the middle, growing with the length', () {
       expect(orpIndex('a'), 0);

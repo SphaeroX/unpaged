@@ -14,6 +14,24 @@ List<String> rsvpWords(Iterable<String> texts) => [
       if (word.isNotEmpty) word,
 ];
 
+/// A block's text and its index in the document.
+typedef RsvpPassage = ({int block, String text});
+
+/// The words of [passages] in reading order and, for each word, the index
+/// of the block it comes from (to show that block when reading stops).
+({List<String> words, List<int> blocks}) rsvpPassageWords(
+  Iterable<RsvpPassage> passages,
+) {
+  final words = <String>[];
+  final blocks = <int>[];
+  for (final p in passages) {
+    final found = rsvpWords([p.text]);
+    words.addAll(found);
+    blocks.addAll(List.filled(found.length, p.block));
+  }
+  return (words: words, blocks: blocks);
+}
+
 /// Index of the anchor letter in [word]: slightly left of the middle of
 /// its letters, punctuation before and after not counted.
 int orpIndex(String word) {
