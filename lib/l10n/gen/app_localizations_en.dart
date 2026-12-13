@@ -360,4 +360,29 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get spanFontChanged =>
       'Text size changed since measuring. Measure again?';
+
+  @override
+  String get spanAnchorTesting => 'For testing: anchor of word groups';
+
+  @override
+  String get spanAnchorTestingHint =>
+      'Where the red letter sits in a word group, counted from its start. To compare two values, measure twice with each and compare the results. 35 % is the default.';
+
+  @override
+  String spanAnchorPercent(int percent) {
+    return '$percent %';
+  }
+
+  @override
+  String spanAnchorResult(int percent) {
+    return 'Anchor of word groups: $percent % from the left';
+  }
+
+  @override
+  String get spanAnchorMovedLeft =>
+      'You missed the left edge more often, so the anchor moves a little to the left.';
+
+  @override
+  String get spanAnchorMovedRight =>
+      'You missed the right edge more often, so the anchor moves a little to the right.';
 }

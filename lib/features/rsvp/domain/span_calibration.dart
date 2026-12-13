@@ -9,6 +9,8 @@ library;
 
 import 'dart:math';
 
+import 'package:unpaged/features/rsvp/domain/rsvp.dart';
+
 /// How long a group of words is shown: shorter than it takes the eyes to
 /// start a jump (about 200 ms).
 const spanFlash = Duration(milliseconds: 150);
@@ -91,9 +93,10 @@ class SpanStaircase {
 typedef SpanTrial = ({String target, List<String> options});
 
 /// A group of words from [words] exactly [width] characters wide (spaces
-/// included), with three wrong answers of the same width that differ
-/// only in the first or the last word, so only who saw the edges picks
-/// right.
+/// included), with three wrong answers of the same width: the first word
+/// changed, the last word changed, and both changed (a single word: three
+/// other words). So every answer tells which edge was seen
+/// ([spanAnswer]).
 SpanTrial spanTrial(Random random, List<String> words, int width) {
   final byLength = <int, List<String>>{};
   for (final w in words) {
@@ -127,25 +130,67 @@ SpanTrial spanTrial(Random random, List<String> words, int width) {
   }
   final target = parts.join(' ');
 
-  String replaced(int at) {
-    final word = parts[at];
+  String other(String word) {
     final others = byLength[word.length]!.where((w) => w != word).toList();
-    final copy = [...parts];
-    copy[at] = others[random.nextInt(others.length)];
-    return copy.join(' ');
+    return others[random.nextInt(others.length)];
   }
 
   final options = <String>{target};
-  final edges = parts.length == 1 ? [0] : [0, parts.length - 1];
-  var tries = 0;
-  while (options.length < 4 && tries < 200) {
-    // First the first word, then the last, then either.
-    final at = options.length <= edges.length
-        ? edges[options.length - 1]
-        : edges[random.nextInt(edges.length)];
-    options.add(replaced(at));
-    tries++;
+  if (parts.length == 1) {
+    var tries = 0;
+    while (options.length < 4 && tries < 200) {
+      options.add(other(parts.single));
+      tries++;
+    }
+  } else {
+    // 2×2: the left word right or wrong, the right word right or wrong.
+    final left = other(parts.first);
+    final right = other(parts.last);
+    String withEdges(String first, String last) =>
+        [first, ...parts.sublist(1, parts.length - 1), last].join(' ');
+    options
+      ..add(withEdges(left, parts.last))
+      ..add(withEdges(parts.first, right))
+      ..add(withEdges(left, right));
   }
   final shuffled = options.toList()..shuffle(random);
   return (target: target, options: shuffled);
+}
+
+/// Which edges of [trial]'s group the reader saw right, picking [chosen]:
+/// the first word (`left`) and the last word (`right`).
+({bool left, bool right}) spanAnswer(SpanTrial trial, String chosen) {
+  final target = trial.target.split(' ');
+  final picked = chosen.split(' ');
+  if (target.length == 1 || picked.length != target.length) {
+    final right = chosen == trial.target;
+    return (left: right, right: right);
+  }
+  return (
+    left: picked.first == target.first,
+    right: picked.last == target.last,
+  );
+}
+
+/// Misses on one side needed, in all, before the anchor moves.
+const _sideErrorsToMove = 6;
+
+/// Anchor ratio of word groups after a calibration that started from
+/// [base]: if one edge was missed at least twice as often as the other
+/// (with at least 6 misses in all), the anchor moves 5 points towards
+/// it, so less text lies on the weaker side. Within 30 to 50 %.
+double spanAnchorRatio({
+  required int leftErrors,
+  required int rightErrors,
+  required double base,
+}) {
+  var ratio = base;
+  if (leftErrors + rightErrors >= _sideErrorsToMove) {
+    if (leftErrors >= 2 * rightErrors) {
+      ratio -= 0.05;
+    } else if (rightErrors >= 2 * leftErrors) {
+      ratio += 0.05;
+    }
+  }
+  return clampGroupAnchorRatio(ratio);
 }

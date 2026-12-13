@@ -289,6 +289,7 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
         wordStyle,
         MediaQuery.sizeOf(context).width,
         MediaQuery.textScalerOf(context),
+        groupRatio: experimental.groupAnchorRatio,
       ),
     );
     final end = words.isEmpty ? 0 : _end(_index);
@@ -327,6 +328,7 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
                             : RsvpWordView(
                                 word: words.sublist(_index, end).join(' '),
                                 style: wordStyle,
+                                groupRatio: experimental.groupAnchorRatio,
                               ),
                       ),
                     ),
@@ -362,8 +364,14 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
 }
 
 /// How many characters of [style] fit into [width] shown around the
-/// anchor point (a little left of the middle), with some room to spare.
-int rsvpCharsThatFit(TextStyle style, double width, TextScaler scaler) {
+/// anchor point (40 % of the width), for a group anchored at [groupRatio]
+/// of its length, with some room to spare.
+int rsvpCharsThatFit(
+  TextStyle style,
+  double width,
+  TextScaler scaler, {
+  double groupRatio = rsvpGroupAnchorRatio,
+}) {
   const sample = 'abcdefghijklmnopqrstuvwxyz';
   final painter = TextPainter(
     text: TextSpan(text: sample, style: style),
@@ -373,10 +381,15 @@ int rsvpCharsThatFit(TextStyle style, double width, TextScaler scaler) {
   final charWidth = painter.width / sample.length;
   painter.dispose();
   if (charWidth <= 0) return 0;
-  // A group is anchored about a third of the way in, the anchor sits at
-  // 40 % of the width: the part after the anchor sets the limit.
-  return (0.85 * width / charWidth).floor();
+  // The part left of the anchor must fit into the left 40 %, the part
+  // right of it into the right 60 %.
+  final ratio = clampGroupAnchorRatio(groupRatio);
+  final share = min(0.4 / ratio, 0.6 / (1 - ratio));
+  return (_fitMargin * share * width / charWidth).floor();
 }
+
+/// Room kept free beside a group (wider letters than the average).
+const _fitMargin = 0.92;
 
 /// One word or group of words, split around its anchor letter, which
 /// sits at a fixed point between two guide marks.
@@ -385,6 +398,7 @@ class RsvpWordView extends StatelessWidget {
     required this.word,
     required this.style,
     this.anchorIndex,
+    this.groupRatio = rsvpGroupAnchorRatio,
     super.key,
   });
 
@@ -398,13 +412,14 @@ class RsvpWordView extends StatelessWidget {
   /// Index of the anchor letter; by default [rsvpAnchorIndex].
   final int? anchorIndex;
 
+  /// Where a group of words is anchored, as a share of its length.
+  final double groupRatio;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final i = (anchorIndex ?? rsvpAnchorIndex(word)).clamp(
-      0,
-      word.isEmpty ? 0 : word.length - 1,
-    );
+    final i = (anchorIndex ?? rsvpAnchorIndex(word, groupRatio: groupRatio))
+        .clamp(0, word.isEmpty ? 0 : word.length - 1);
     final before = word.substring(0, i);
     final anchor = word.isEmpty ? '' : word.substring(i, i + 1);
     final after = word.isEmpty ? '' : word.substring(i + 1);

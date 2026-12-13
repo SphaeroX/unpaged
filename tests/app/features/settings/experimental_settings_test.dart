@@ -71,6 +71,30 @@ void main() {
       );
     });
 
+    test('the anchor ratio of word groups is kept within 30 to 50 %', () {
+      expect(ExperimentalSettings.defaults.groupAnchorRatio, 0.35);
+      final s = ExperimentalSettings.defaults.copyWith(groupAnchorRatio: 0.45);
+      expect(s.groupAnchorRatio, 0.45);
+      expect(ExperimentalSettings.fromMap(s.toMap()), s);
+      expect(s, isNot(ExperimentalSettings.defaults));
+      expect(
+        ExperimentalSettings.defaults
+            .copyWith(groupAnchorRatio: 0.9)
+            .groupAnchorRatio,
+        0.5,
+      );
+      expect(
+        ExperimentalSettings.defaults
+            .copyWith(groupAnchorRatio: 0.1)
+            .groupAnchorRatio,
+        0.3,
+      );
+      expect(
+        ExperimentalSettings.fromMap(const {'anchorRatio': 'x'}),
+        ExperimentalSettings.defaults,
+      );
+    });
+
     test('unknown or broken values fall back to the defaults', () {
       expect(
         ExperimentalSettings.fromMap(const {

@@ -206,5 +206,14 @@
   "spanAccept": "Use for word groups",
   "spanRepeat": "Measure again",
   "spanFontChanged": "Text size changed since measuring. Measure again?",
-  "@spanFontChanged": {"description": "Hint in speed reading with word groups when the text size changed a lot since the visual span was measured"}
+  "@spanFontChanged": {"description": "Hint in speed reading with word groups when the text size changed a lot since the visual span was measured"},
+  "spanAnchorTesting": "For testing: anchor of word groups",
+  "@spanAnchorTesting": {"description": "Expandable section in the visual span calibration to set where the anchor letter of a word group sits, for comparing values"},
+  "spanAnchorTestingHint": "Where the red letter sits in a word group, counted from its start. To compare two values, measure twice with each and compare the results. 35 % is the default.",
+  "spanAnchorPercent": "{percent} %",
+  "@spanAnchorPercent": {"description": "Anchor position of word groups as a percentage", "placeholders": {"percent": {"type": "int"}}},
+  "spanAnchorResult": "Anchor of word groups: {percent} % from the left",
+  "@spanAnchorResult": {"description": "Result of the visual span calibration: where the anchor letter of word groups sits", "placeholders": {"percent": {"type": "int"}}},
+  "spanAnchorMovedLeft": "You missed the left edge more often, so the anchor moves a little to the left.",
+  "spanAnchorMovedRight": "You missed the right edge more often, so the anchor moves a little to the right."
 }

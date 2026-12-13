@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
     show MaterialPageRoute, OutlinedButton, TextButton;
+import 'package:unpaged/features/rsvp/domain/rsvp.dart';
 import 'package:unpaged/features/rsvp/domain/span_calibration.dart';
 import 'package:unpaged/features/rsvp/presentation/rsvp_screen.dart';
 import 'package:unpaged/features/rsvp/presentation/span_calibration_screen.dart';
@@ -64,8 +65,9 @@ void main() {
   /// Waits for the flash, then answers right when [seen] says so.
   Future<String> trial(
     WidgetTester tester,
-    bool Function(String target) seen,
-  ) async {
+    bool Function(String target) seen, {
+    String Function(String target, List<String> options)? wrong,
+  }) async {
     String? target;
     for (var i = 0; i < 30 && target == null; i++) {
       await tester.pump(const Duration(milliseconds: 50));
@@ -75,7 +77,10 @@ void main() {
     await tester.pump(spanFlash);
     final choice = seen(target!)
         ? target
-        : options(tester).firstWhere((o) => o != target);
+        : (wrong ?? (t, os) => os.firstWhere((o) => o != t))(
+            target,
+            options(tester),
+          );
     await tester.tap(find.widgetWithText(OutlinedButton, choice));
     await tester.pump();
     return target;
@@ -166,6 +171,76 @@ void main() {
       () => ExperimentalSettingsRepository(env.db).load(),
     );
     expect(saved, ExperimentalSettings.defaults);
+    await env.unmount(tester);
+  });
+
+  testWidgets('for testing, the anchor of word groups can be set first', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.text('For testing: anchor of word groups'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('50 %'));
+    await tester.pump();
+    await tester.tap(find.text('Start'));
+    await tester.pump();
+
+    String? target;
+    for (var i = 0; i < 30 && target == null; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      target = flashed(tester);
+    }
+    final anchor = tester
+        .widget<Text>(
+          find.descendant(
+            of: find.byKey(SpanCalibrationScreen.stimulusKey),
+            matching: find.byKey(RsvpWordView.anchorKey),
+          ),
+        )
+        .data;
+    expect(anchor, target![rsvpAnchorIndex(target, groupRatio: 0.5)]);
+    await env.unmount(tester);
+  });
+
+  testWidgets('missing the left edge moves the anchor of groups left', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.text('Start'));
+    await tester.pump();
+
+    // Too wide: the left word is wrong, the right one right.
+    String leftWrong(String target, List<String> options) {
+      final t = target.split(' ');
+      return options.firstWhere((o) {
+        final w = o.split(' ');
+        return w.first != t.first && w.last == t.last;
+      });
+    }
+
+    // Like a real reader: sure up to about 12 characters, guessing more
+    // and more beyond (fixed seed). Every miss is on the left edge.
+    final unsure = Random(11);
+    var misses = 0;
+    while (find.text('Use for word groups').evaluate().isEmpty) {
+      await trial(tester, (t) {
+        final p = 0.25 + 0.75 / (1 + exp((t.length - 12) / 1.5));
+        final seen = unsure.nextDouble() < p;
+        if (!seen) misses++;
+        return seen;
+      }, wrong: leftWrong);
+    }
+    expect(misses, greaterThanOrEqualTo(6), reason: 'seed gives few misses');
+    expect(find.text('Anchor of word groups: 30 % from the left'), findsOne);
+    expect(find.textContaining('left edge more often'), findsOneWidget);
+
+    await tester.tap(find.text('Use for word groups'));
+    await settleIo(tester);
+    await tester.pumpAndSettle();
+    final saved = await tester.runAsync(
+      () => ExperimentalSettingsRepository(env.db).load(),
+    );
+    expect(saved?.groupAnchorRatio, closeTo(0.30, 1e-9));
     await env.unmount(tester);
   });
 }

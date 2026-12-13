@@ -721,6 +721,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Text size changed since measuring. Measure again?'**
   String get spanFontChanged;
+
+  /// Expandable section in the visual span calibration to set where the anchor letter of a word group sits, for comparing values
+  ///
+  /// In en, this message translates to:
+  /// **'For testing: anchor of word groups'**
+  String get spanAnchorTesting;
+
+  /// No description provided for @spanAnchorTestingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Where the red letter sits in a word group, counted from its start. To compare two values, measure twice with each and compare the results. 35 % is the default.'**
+  String get spanAnchorTestingHint;
+
+  /// Anchor position of word groups as a percentage
+  ///
+  /// In en, this message translates to:
+  /// **'{percent} %'**
+  String spanAnchorPercent(int percent);
+
+  /// Result of the visual span calibration: where the anchor letter of word groups sits
+  ///
+  /// In en, this message translates to:
+  /// **'Anchor of word groups: {percent} % from the left'**
+  String spanAnchorResult(int percent);
+
+  /// No description provided for @spanAnchorMovedLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'You missed the left edge more often, so the anchor moves a little to the left.'**
+  String get spanAnchorMovedLeft;
+
+  /// No description provided for @spanAnchorMovedRight.
+  ///
+  /// In en, this message translates to:
+  /// **'You missed the right edge more often, so the anchor moves a little to the right.'**
+  String get spanAnchorMovedRight;
 }
 
 class _AppLocalizationsDelegate

@@ -211,4 +211,31 @@ void main() {
     );
     await env.unmount(tester);
   });
+
+  testWidgets('a group is anchored at the saved ratio', (tester) async {
+    await pumpRsvp(tester, words);
+    // 0.35 × 8 ≈ 3: "w" of "war".
+    expect(tester.widget<Text>(find.byKey(RsvpWordView.anchorKey)).data, 'w');
+    await env.unmount(tester);
+
+    await pumpRsvp(
+      tester,
+      words,
+      settings: grouped.copyWith(groupAnchorRatio: 0.5),
+    );
+    // 0.5 × 8 = 4: "a" of "war".
+    expect(shown(tester), 'Es war so');
+    expect(tester.widget<Text>(find.byKey(RsvpWordView.anchorKey)).data, 'a');
+    await env.unmount(tester);
+  });
+
+  testWidgets('single words keep their anchor whatever the ratio', (
+    tester,
+  ) async {
+    await pumpRsvp(tester, [
+      'Fenster',
+    ], settings: grouped.copyWith(groupAnchorRatio: 0.5));
+    expect(tester.widget<Text>(find.byKey(RsvpWordView.anchorKey)).data, 'n');
+    await env.unmount(tester);
+  });
 }

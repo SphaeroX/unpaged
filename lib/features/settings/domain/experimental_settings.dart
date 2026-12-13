@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:unpaged/features/rsvp/domain/rsvp.dart';
 
 /// Features still being tried out, off until the reader turns them on.
 /// Immutable; changes return a copy.
@@ -11,6 +12,7 @@ class ExperimentalSettings {
     this.wordGroups = false,
     this.visualSpan,
     this.spanFontSize,
+    this.groupAnchorRatio = rsvpGroupAnchorRatio,
   });
 
   /// Unknown or broken values fall back to [defaults].
@@ -24,6 +26,7 @@ class ExperimentalSettings {
       wordGroups: bool.tryParse(map['wordGroups'] ?? ''),
       visualSpan: span != null && span > 0 ? span : null,
       spanFontSize: spanFont != null && spanFont > 0 ? spanFont : null,
+      groupAnchorRatio: double.tryParse(map['anchorRatio'] ?? ''),
     );
   }
 
@@ -56,6 +59,10 @@ class ExperimentalSettings {
   /// Reader font size when the [visualSpan] was measured.
   final double? spanFontSize;
 
+  /// Where the anchor letter of a word group sits, as a share of its
+  /// length (30 to 50 %); from the calibration or set for testing.
+  final double groupAnchorRatio;
+
   /// Whether speed reading shows word groups: switched on and measured.
   bool get useWordGroups => wordGroups && visualSpan != null;
 
@@ -66,6 +73,7 @@ class ExperimentalSettings {
     bool? wordGroups,
     int? visualSpan,
     double? spanFontSize,
+    double? groupAnchorRatio,
   }) => ExperimentalSettings(
     speedReading: speedReading ?? this.speedReading,
     focusBreaks: focusBreaks ?? this.focusBreaks,
@@ -76,6 +84,9 @@ class ExperimentalSettings {
     wordGroups: wordGroups ?? this.wordGroups,
     visualSpan: visualSpan ?? this.visualSpan,
     spanFontSize: spanFontSize ?? this.spanFontSize,
+    groupAnchorRatio: clampGroupAnchorRatio(
+      groupAnchorRatio ?? this.groupAnchorRatio,
+    ),
   );
 
   ExperimentalSettings faster() =>
@@ -90,6 +101,7 @@ class ExperimentalSettings {
     'wordGroups': '$wordGroups',
     if (visualSpan != null) 'span': '$visualSpan',
     if (spanFontSize != null) 'spanFont': '$spanFontSize',
+    'anchorRatio': '$groupAnchorRatio',
   };
 
   @override
@@ -100,7 +112,8 @@ class ExperimentalSettings {
       other.focusBreaks == focusBreaks &&
       other.wordGroups == wordGroups &&
       other.visualSpan == visualSpan &&
-      other.spanFontSize == spanFontSize;
+      other.spanFontSize == spanFontSize &&
+      other.groupAnchorRatio == groupAnchorRatio;
 
   @override
   int get hashCode => Object.hash(
@@ -110,5 +123,6 @@ class ExperimentalSettings {
     wordGroups,
     visualSpan,
     spanFontSize,
+    groupAnchorRatio,
   );
 }

@@ -122,11 +122,15 @@ void main() {
       }
     });
 
-    test('wrong answers differ only in the first or the last word', () {
+    // Changed with the user's approval (2026-12-13): the answers now form
+    // a 2×2 scheme, so one wrong answer differs in both edge words. The
+    // aim stays: only who saw the edges picks right.
+    test('wrong answers change the first word, the last word or both', () {
       final random = Random(3);
       for (var i = 0; i < 50; i++) {
         final trial = spanTrial(random, spanWordsDe, 20);
         final target = trial.target.split(' ');
+        final changes = <String>{};
         for (final o in trial.options.where((o) => o != trial.target)) {
           final words = o.split(' ');
           expect(words, hasLength(target.length));
@@ -134,9 +138,22 @@ void main() {
             for (var j = 0; j < words.length; j++)
               if (words[j] != target[j]) j,
           ];
-          expect(changed, hasLength(1));
-          expect(changed.single, anyOf(0, target.length - 1));
+          changes.add(changed.join(','));
         }
+        expect(changes, {
+          '0',
+          '${target.length - 1}',
+          '0,${target.length - 1}',
+        });
+      }
+    });
+
+    test('a group of one word offers three other words of its length', () {
+      final trial = spanTrial(Random(4), spanWordsDe, 5);
+      expect(trial.target.contains(' '), isFalse);
+      expect(trial.options.toSet(), hasLength(4));
+      for (final o in trial.options) {
+        expect(o.length, 5);
       }
     });
 
@@ -145,6 +162,50 @@ void main() {
       final b = spanTrial(Random(7), spanWordsDe, 14);
       expect(a.target, b.target);
       expect(a.options, b.options);
+    });
+  });
+
+  group('spanAnswer', () {
+    const trial = (
+      target: 'ab cd ef',
+      options: ['ab cd ef', 'xy cd ef', 'ab cd uv', 'xy cd uv'],
+    );
+
+    test('tells which edge was seen right', () {
+      expect(spanAnswer(trial, 'ab cd ef'), (left: true, right: true));
+      expect(spanAnswer(trial, 'xy cd ef'), (left: false, right: true));
+      expect(spanAnswer(trial, 'ab cd uv'), (left: true, right: false));
+      expect(spanAnswer(trial, 'xy cd uv'), (left: false, right: false));
+    });
+
+    test('a single word is right or wrong on both sides', () {
+      const one = (target: 'Haus', options: ['Haus', 'Maus', 'Baum', 'Dorf']);
+      expect(spanAnswer(one, 'Haus'), (left: true, right: true));
+      expect(spanAnswer(one, 'Maus'), (left: false, right: false));
+    });
+  });
+
+  group('spanAnchorRatio', () {
+    test('stays put with few errors or errors on both sides', () {
+      expect(spanAnchorRatio(leftErrors: 3, rightErrors: 0, base: 0.35), 0.35);
+      expect(spanAnchorRatio(leftErrors: 5, rightErrors: 4, base: 0.35), 0.35);
+    });
+
+    test('moves 5 points towards the weaker side', () {
+      // More misses on the left: less text left of the anchor.
+      expect(
+        spanAnchorRatio(leftErrors: 6, rightErrors: 2, base: 0.35),
+        closeTo(0.30, 1e-9),
+      );
+      expect(
+        spanAnchorRatio(leftErrors: 1, rightErrors: 6, base: 0.35),
+        closeTo(0.40, 1e-9),
+      );
+    });
+
+    test('stays within 30 to 50 %', () {
+      expect(spanAnchorRatio(leftErrors: 8, rightErrors: 0, base: 0.30), 0.30);
+      expect(spanAnchorRatio(leftErrors: 0, rightErrors: 8, base: 0.50), 0.50);
     });
   });
 

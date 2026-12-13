@@ -185,12 +185,27 @@ Duration rsvpGroupDelay(
   return Duration(milliseconds: (60000 / wpm * beats * pause).round());
 }
 
+/// Where the anchor letter of a word group sits by default, as a share
+/// of its length: a little left of the middle, because words right of
+/// the fixation are recognised better. Not taken from a study on word
+/// groups (none was found); the calibration can move it.
+const rsvpGroupAnchorRatio = 0.35;
+
+/// Bounds of the anchor ratio of word groups.
+const rsvpMinGroupAnchorRatio = 0.30;
+const rsvpMaxGroupAnchorRatio = 0.50;
+
+/// [ratio] within [rsvpMinGroupAnchorRatio] and [rsvpMaxGroupAnchorRatio].
+double clampGroupAnchorRatio(double ratio) =>
+    ratio.clamp(rsvpMinGroupAnchorRatio, rsvpMaxGroupAnchorRatio);
+
 /// Index of the anchor letter in [text]: for a single word its optimal
 /// recognition point ([orpIndex]), for a group of words the first letter
-/// from about a third of the way in.
-int rsvpAnchorIndex(String text) {
+/// from [groupRatio] of the way in (kept within 30 to 50 %).
+int rsvpAnchorIndex(String text, {double groupRatio = rsvpGroupAnchorRatio}) {
   if (!text.contains(_space)) return orpIndex(text);
-  final target = ((text.length - 1) * 0.35).round();
+  final ratio = clampGroupAnchorRatio(groupRatio);
+  final target = ((text.length - 1) * ratio).round();
   for (var i = target; i < text.length; i++) {
     if (_letter.hasMatch(text[i])) return i;
   }

@@ -160,6 +160,16 @@ void main() {
       expect(rsvpAnchorIndex('es war so k'), 4);
     });
 
+    test('the anchor of a group can sit elsewhere, within 30 to 50 %', () {
+      const text = 'es war so';
+      // 0.5 × 8 = 4 → "a"; the default 0.35 gives 3 → "w".
+      expect(rsvpAnchorIndex(text), 3);
+      expect(rsvpAnchorIndex(text, groupRatio: 0.5), 4);
+      expect(rsvpAnchorIndex(text, groupRatio: 0.9), 4);
+      expect(rsvpAnchorIndex(text, groupRatio: 0), 3);
+      expect(rsvpAnchorIndex('Fenster', groupRatio: 0.5), orpIndex('Fenster'));
+    });
+
     test('a group is never anchored on a space or a mark', () {
       // 0.35 × 7 ≈ 2: the space; the next letter is taken.
       expect(rsvpAnchorIndex('ab cdefg'), 3);

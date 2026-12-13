@@ -364,4 +364,29 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get spanFontChanged =>
       'Schriftgröße seit der Messung geändert. Neu messen?';
+
+  @override
+  String get spanAnchorTesting => 'Zum Testen: Anker der Wortgruppen';
+
+  @override
+  String get spanAnchorTestingHint =>
+      'Wo der rote Buchstabe in einer Wortgruppe sitzt, von ihrem Anfang aus gezählt. Zum Vergleichen zweier Werte mit jedem zweimal messen und die Ergebnisse vergleichen. Standard sind 35 %.';
+
+  @override
+  String spanAnchorPercent(int percent) {
+    return '$percent %';
+  }
+
+  @override
+  String spanAnchorResult(int percent) {
+    return 'Anker der Wortgruppen: $percent % von links';
+  }
+
+  @override
+  String get spanAnchorMovedLeft =>
+      'Am linken Rand lagst du öfter daneben, deshalb rückt der Anker etwas nach links.';
+
+  @override
+  String get spanAnchorMovedRight =>
+      'Am rechten Rand lagst du öfter daneben, deshalb rückt der Anker etwas nach rechts.';
 }

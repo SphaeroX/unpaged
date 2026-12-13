@@ -7,6 +7,7 @@ import 'package:unpaged/features/rsvp/domain/rsvp.dart';
 import 'package:unpaged/features/rsvp/domain/span_calibration.dart';
 import 'package:unpaged/features/rsvp/domain/span_words.dart';
 import 'package:unpaged/features/rsvp/presentation/rsvp_screen.dart';
+import 'package:unpaged/features/settings/domain/experimental_settings.dart';
 import 'package:unpaged/features/settings/domain/reader_settings.dart';
 import 'package:unpaged/features/settings/presentation/experimental_settings_controller.dart';
 import 'package:unpaged/features/settings/presentation/reader_settings_controller.dart';
@@ -43,6 +44,21 @@ class _SpanCalibrationScreenState extends ConsumerState<SpanCalibrationScreen> {
   SpanTrial? _trial;
   Timer? _timer;
 
+  /// Anchor ratio of word groups used while measuring; `null` until the
+  /// reader picks one for testing (then the saved one is used).
+  double? _pickedRatio;
+  int _leftErrors = 0;
+  int _rightErrors = 0;
+
+  double get _baseRatio =>
+      _pickedRatio ??
+      (ref.read(experimentalSettingsProvider).value ??
+              ExperimentalSettings.defaults)
+          .groupAnchorRatio;
+
+  /// Anchor ratios offered for testing.
+  static const _testRatios = [0.30, 0.35, 0.40, 0.45, 0.50];
+
   @override
   void dispose() {
     _timer?.cancel();
@@ -63,8 +79,11 @@ class _SpanCalibrationScreenState extends ConsumerState<SpanCalibrationScreen> {
       _wordStyle(context, _reader),
       MediaQuery.sizeOf(context).width,
       MediaQuery.textScalerOf(context),
+      groupRatio: _baseRatio,
     );
     setState(() {
+      _leftErrors = 0;
+      _rightErrors = 0;
       _staircase = SpanStaircase(
         maxWidth: max(SpanStaircase.minWidth, min(40, fit)),
       );
@@ -90,6 +109,9 @@ class _SpanCalibrationScreenState extends ConsumerState<SpanCalibrationScreen> {
   }
 
   void _answer(String option) {
+    final seen = spanAnswer(_trial!, option);
+    if (!seen.left) _leftErrors++;
+    if (!seen.right) _rightErrors++;
     final staircase = _staircase!..answer(correct: option == _trial!.target);
     setState(() {
       if (staircase.done) {
@@ -109,9 +131,16 @@ class _SpanCalibrationScreenState extends ConsumerState<SpanCalibrationScreen> {
     });
   }
 
+  double get _resultRatio => spanAnchorRatio(
+    leftErrors: _leftErrors,
+    rightErrors: _rightErrors,
+    base: _baseRatio,
+  );
+
   Future<void> _accept() async {
     final span = readingSpanFromMeasured(_staircase!.result);
     final fontSize = _reader.fontSize;
+    final ratio = _resultRatio;
     await ref
         .read(experimentalSettingsProvider.notifier)
         .change(
@@ -119,6 +148,7 @@ class _SpanCalibrationScreenState extends ConsumerState<SpanCalibrationScreen> {
             wordGroups: true,
             visualSpan: span,
             spanFontSize: fontSize,
+            groupAnchorRatio: ratio,
           ),
         );
     if (mounted) Navigator.of(context).pop();
@@ -142,21 +172,50 @@ class _SpanCalibrationScreenState extends ConsumerState<SpanCalibrationScreen> {
     );
   }
 
-  Widget _intro(AppLocalizations l10n) => Padding(
-    padding: const EdgeInsets.all(24),
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Text(l10n.spanIntro, textAlign: TextAlign.center),
-        const SizedBox(height: 24),
-        FilledButton(onPressed: _start, child: Text(l10n.spanStart)),
-      ],
-    ),
-  );
+  Widget _intro(AppLocalizations l10n) {
+    // The saved ratio, rounded to the nearest offered one.
+    final base = _baseRatio;
+    final selected = _testRatios.reduce(
+      (a, b) => (a - base).abs() <= (b - base).abs() ? a : b,
+    );
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        children: [
+          const SizedBox(height: 48),
+          Text(l10n.spanIntro, textAlign: TextAlign.center),
+          const SizedBox(height: 24),
+          FilledButton(onPressed: _start, child: Text(l10n.spanStart)),
+          const SizedBox(height: 32),
+          ExpansionTile(
+            title: Text(l10n.spanAnchorTesting),
+            childrenPadding: const EdgeInsets.only(bottom: 8),
+            children: [
+              Text(l10n.spanAnchorTestingHint),
+              const SizedBox(height: 12),
+              SegmentedButton<double>(
+                showSelectedIcon: false,
+                segments: [
+                  for (final r in _testRatios)
+                    ButtonSegment(
+                      value: r,
+                      label: Text(l10n.spanAnchorPercent((r * 100).round())),
+                    ),
+                ],
+                selected: {selected},
+                onSelectionChanged: (s) =>
+                    setState(() => _pickedRatio = s.first),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _trialView(AppLocalizations l10n, TextStyle style) {
     final target = _trial!.target;
-    final anchor = rsvpAnchorIndex(target);
+    final anchor = rsvpAnchorIndex(target, groupRatio: _baseRatio);
     final stimulus = switch (_phase) {
       // A dot where the anchor letter will be.
       _Phase.fixation => RsvpWordView(word: '•', style: style),
@@ -216,6 +275,8 @@ class _SpanCalibrationScreenState extends ConsumerState<SpanCalibrationScreen> {
     final span = readingSpanFromMeasured(measured);
     final sample = l10n.spanSample.split(' ');
     final groups = rsvpGroups(sample, maxChars: span);
+    final ratio = _resultRatio;
+    final base = clampGroupAnchorRatio(_baseRatio);
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -226,6 +287,10 @@ class _SpanCalibrationScreenState extends ConsumerState<SpanCalibrationScreen> {
             textAlign: TextAlign.center,
             style: theme.textTheme.titleLarge,
           ),
+          const SizedBox(height: 16),
+          Text(l10n.spanAnchorResult((ratio * 100).round())),
+          if (ratio < base - 1e-9) Text(l10n.spanAnchorMovedLeft),
+          if (ratio > base + 1e-9) Text(l10n.spanAnchorMovedRight),
           const SizedBox(height: 16),
           Text(l10n.spanResultHint(span)),
           const SizedBox(height: 12),
