@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:unpaged/core/platform/screen_awake_channel.dart';
+import 'package:unpaged/core/platform/vibration_channel.dart';
 import 'package:unpaged/features/rsvp/domain/rsvp.dart';
 import 'package:unpaged/features/rsvp/presentation/span_calibration_screen.dart';
 import 'package:unpaged/features/settings/domain/experimental_settings.dart';
@@ -84,6 +84,7 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
   /// Vibrates shortly before a focus break ends, if set.
   Timer? _vibration;
   late final ScreenAwakeChannel _screenAwake;
+  late final VibrationChannel _vibrator;
 
   /// Word groups shown at once, `null` for one word at a time.
   List<RsvpGroup>? _groups;
@@ -141,6 +142,7 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
   void initState() {
     super.initState();
     _screenAwake = ref.read(screenAwakeChannelProvider);
+    _vibrator = ref.read(vibrationChannelProvider);
   }
 
   @override
@@ -212,7 +214,7 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
         if (_settings.breakVibration) {
           _vibration = Timer(
             length - rsvpBreakVibrationLead,
-            () => unawaited(HapticFeedback.vibrate()),
+            () => unawaited(_vibrator.vibrate(rsvpBreakVibrationLength)),
           );
         }
         return;

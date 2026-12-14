@@ -47,7 +47,7 @@ Nein, die App enthält keine Werbung.
 - Werbe-ID: Die App verwendet keine Werbe-ID.
 - App-Zugriff (Anmeldedaten): kein Teil der App ist zugangsbeschränkt.
 - Behörden-App: Nein. Finanzfunktionen: „Meine App bietet keine Finanzfunktionen“. Gesundheits-App: „Meine App hat keine Gesundheitsfunktionen“. News-App: Nein.
-- Berechtigungen: keine (die zusammengeführte Manifest-Datei enthält nur die interne Kennung `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` von androidx).
+- Berechtigungen: nur `android.permission.VIBRATE` (seit 1.8.1; normale Berechtigung ohne Nachfrage, für die abschaltbare Vibration vor dem Ende einer Schnelllese-Pause; berührt keine Nutzerdaten, ändert nichts an Datensicherheit oder Einstufung). Sonst enthält die zusammengeführte Manifest-Datei nur die interne Kennung `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` von androidx.
 
 ## Store-Einstellungen
 

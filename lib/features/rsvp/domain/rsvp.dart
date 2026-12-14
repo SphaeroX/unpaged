@@ -244,6 +244,9 @@ const rsvpFocusBreakLength = Duration(milliseconds: 2500);
 /// How long before the end of a focus break the phone vibrates, if set.
 const rsvpBreakVibrationLead = Duration(milliseconds: 500);
 
+/// How long the phone vibrates before a focus break ends.
+const rsvpBreakVibrationLength = Duration(milliseconds: 400);
+
 /// Whether a focus break comes after [word], [read] after the last one:
 /// once [every] has passed, at the next end of a sentence or paragraph,
 /// so no sentence is cut.

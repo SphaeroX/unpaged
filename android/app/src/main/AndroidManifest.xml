@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Vibration shortly before a speed-reading break ends (opt-in). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <application
         android:label="Unpaged"
         android:name="${applicationName}"

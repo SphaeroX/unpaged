@@ -1,9 +1,10 @@
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Scaffold, Theme;
 import 'package:mocktail/mocktail.dart';
 import 'package:unpaged/core/platform/screen_awake_channel.dart';
+import 'package:unpaged/core/platform/vibration_channel.dart';
+import 'package:unpaged/features/rsvp/domain/rsvp.dart';
 import 'package:unpaged/features/rsvp/presentation/rsvp_screen.dart';
 import 'package:unpaged/features/settings/data/experimental_settings_repository.dart';
 import 'package:unpaged/features/settings/domain/experimental_settings.dart';
@@ -13,11 +14,18 @@ import '../../helpers/test_env.dart';
 
 class _MockScreenAwake extends Mock implements ScreenAwakeChannel;
 
+class _MockVibration extends Mock implements VibrationChannel;
+
 void main() {
   late TestEnv env;
   late _MockScreenAwake screenAwake;
+  late _MockVibration vibration;
+
+  setUpAll(() => registerFallbackValue(Duration.zero));
 
   setUp(() {
+    vibration = _MockVibration();
+    when(() => vibration.vibrate(any())).thenAnswer((_) async {});
     env = TestEnv();
     screenAwake = _MockScreenAwake();
     when(() => screenAwake.keepOn(any())).thenAnswer((_) async {});
@@ -35,6 +43,7 @@ void main() {
         overrides: [
           ...env.overrides,
           screenAwakeChannelProvider.overrideWithValue(screenAwake),
+          vibrationChannelProvider.overrideWithValue(vibration),
         ],
         home: RsvpScreen(
           title: 'Book',
@@ -233,6 +242,7 @@ void main() {
         overrides: [
           ...env.overrides,
           screenAwakeChannelProvider.overrideWithValue(screenAwake),
+          vibrationChannelProvider.overrideWithValue(vibration),
         ],
         home: Builder(
           builder: (context) => GestureDetector(
@@ -341,28 +351,9 @@ void main() {
     await env.unmount(tester);
   });
 
-  Future<List<String>> recordHaptics(WidgetTester tester) async {
-    final calls = <String>[];
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method.startsWith('HapticFeedback')) calls.add(call.method);
-        return null;
-      },
-    );
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        null,
-      ),
-    );
-    return calls;
-  }
-
   testWidgets('if set, the phone vibrates shortly before a break ends', (
     tester,
   ) async {
-    final haptics = await recordHaptics(tester);
     await tester.runAsync(
       () => ExperimentalSettingsRepository(env.db).save(
         const ExperimentalSettings(
@@ -378,10 +369,12 @@ void main() {
     await tester.pump(const Duration(seconds: 60));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Short break'), findsOneWidget);
-    expect(haptics, isEmpty);
+    verifyNever(() => vibration.vibrate(any()));
 
     await tester.pump(const Duration(milliseconds: 2100));
-    expect(haptics, ['HapticFeedback.vibrate']);
+    // A real vibration (not touch feedback, which the system setting for
+    // haptic feedback may switch off).
+    verify(() => vibration.vibrate(rsvpBreakVibrationLength)).called(1);
     expect(find.text('Short break'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 400));
     expect(find.text('Short break'), findsNothing);
@@ -391,7 +384,6 @@ void main() {
   testWidgets('without the setting a break ends without vibrating', (
     tester,
   ) async {
-    final haptics = await recordHaptics(tester);
     await setSpeed(tester);
     await pumpRsvp(tester, minute);
 
@@ -400,7 +392,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 2500));
     expect(find.text('Short break'), findsNothing);
-    expect(haptics, isEmpty);
+    verifyNever(() => vibration.vibrate(any()));
     await env.unmount(tester);
   });
 
@@ -441,6 +433,7 @@ void main() {
         overrides: [
           ...env.overrides,
           screenAwakeChannelProvider.overrideWithValue(screenAwake),
+          vibrationChannelProvider.overrideWithValue(vibration),
         ],
         home: RsvpScreen(
           title: 'Book',
