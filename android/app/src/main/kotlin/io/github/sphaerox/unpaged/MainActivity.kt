@@ -38,6 +38,8 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler(ExternalLink(this))
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ScreenAwake.CHANNEL)
             .setMethodCallHandler(ScreenAwake(this))
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, Vibration.CHANNEL)
+            .setMethodCallHandler(Vibration(applicationContext))
     }
 
     override fun onNewIntent(intent: Intent) {
