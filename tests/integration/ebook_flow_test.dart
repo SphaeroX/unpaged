@@ -48,7 +48,7 @@ void main() {
         ],
       ),
     );
-    await tester.tap(find.text('Open PDF'));
+    await tester.tap(find.text('Open file'));
     await tester.pumpAndSettle(const Duration(seconds: 2));
 
     // Wait for the background reflow to finish.
@@ -79,7 +79,7 @@ void main() {
         ],
       ),
     );
-    await tester.tap(find.text('Open PDF'));
+    await tester.tap(find.text('Open file'));
     await tester.pumpAndSettle(const Duration(seconds: 2));
     for (var i = 0; i < 50; i++) {
       await tester.pump(const Duration(milliseconds: 200));

@@ -13,14 +13,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get appTitle => 'Unpaged';
 
   @override
-  String get openPdf => 'PDF öffnen';
+  String get openFile => 'Datei öffnen';
 
   @override
   String get pdfOpenError => 'Diese PDF konnte nicht geöffnet werden.';
 
   @override
   String get libraryEmpty =>
-      'Noch keine Bücher. Öffne eine PDF, um zu beginnen.';
+      'Noch nichts da. Öffne eine PDF, ein eBook oder eine Markdown-Datei, um zu beginnen.';
 
   @override
   String pageCount(int count) {
@@ -389,4 +389,107 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get spanAnchorMovedRight =>
       'Am rechten Rand lagst du öfter daneben, deshalb rückt der Anker etwas nach rechts.';
+
+  @override
+  String get settings => 'Einstellungen';
+
+  @override
+  String get readingView => 'Lesedarstellung';
+
+  @override
+  String get speedReadingSection => 'Schnelllesen (experimentell)';
+
+  @override
+  String get readingSpeed => 'Tempo';
+
+  @override
+  String msPerWord(int ms) {
+    return '$ms ms pro Wort';
+  }
+
+  @override
+  String get focusBreaksHint =>
+      'Kurze Pause am Satzende, die den Satz noch einmal zeigt.';
+
+  @override
+  String get focusBreakEvery => 'Pause alle';
+
+  @override
+  String get breaksMoreOften => 'Häufiger Pausen';
+
+  @override
+  String get breaksLessOften => 'Seltener Pausen';
+
+  @override
+  String get focusBreakLength => 'Pausenlänge';
+
+  @override
+  String get shorterBreaks => 'Kürzere Pausen';
+
+  @override
+  String get longerBreaks => 'Längere Pausen';
+
+  @override
+  String durationSeconds(double seconds) {
+    final intl.NumberFormat secondsNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String secondsString = secondsNumberFormat.format(seconds);
+
+    return '$secondsString s';
+  }
+
+  @override
+  String durationMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String durationMinutesSeconds(int minutes, int seconds) {
+    return '$minutes min $seconds s';
+  }
+
+  @override
+  String get punctuationPause => 'Pausen an Satzzeichen';
+
+  @override
+  String get punctuationPauseHint =>
+      'Wie viel länger Wörter an Kommas, Satz- und Absatzenden stehen bleiben.';
+
+  @override
+  String get pauseShort => 'Kurz';
+
+  @override
+  String get pauseNormal => 'Normal';
+
+  @override
+  String get pauseLong => 'Lang';
+
+  @override
+  String get wordGroupsHint =>
+      'Mehrere kurze Wörter auf einmal, so viele wie in deine Blickspanne passen.';
+
+  @override
+  String get measureVisualSpanAgain => 'Blickspanne erneut messen';
+
+  @override
+  String get breakVibration => 'Am Pausenende vibrieren';
+
+  @override
+  String get breakVibrationHint =>
+      'In der Pause vom Bildschirm wegschauen; eine kurze Vibration sagt, wann es weitergeht.';
+
+  @override
+  String get speedReadFromWord => 'Ab hier schnelllesen';
+
+  @override
+  String get thisWeek => 'Diese Woche';
+
+  @override
+  String get searchLibrary => 'Titel oder Autor suchen';
+
+  @override
+  String get clearSearch => 'Suche leeren';
+
+  @override
+  String get libraryNoMatches => 'Keine passenden Bücher.';
 }

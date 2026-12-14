@@ -129,7 +129,7 @@ void main() {
 
     // Import all three; each import opens the book, go back to the library.
     for (var i = 0; i < 3; i++) {
-      await tester.tap(find.text(l10n.openPdf));
+      await tester.tap(find.text(l10n.openFile));
       await tester.pumpAndSettle(const Duration(seconds: 2));
       // Opening the book can take longer on a cold emulator. Tap the
       // BackButton itself: `pageBack()` looks for the English tooltip "Back".

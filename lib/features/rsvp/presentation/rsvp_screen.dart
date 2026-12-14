@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:unpaged/core/platform/screen_awake_channel.dart';
@@ -79,6 +80,9 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
 
   /// Whether a focus break is showing.
   bool _onBreak = false;
+
+  /// Vibrates shortly before a focus break ends, if set.
+  Timer? _vibration;
   late final ScreenAwakeChannel _screenAwake;
 
   /// Word groups shown at once, `null` for one word at a time.
@@ -143,6 +147,7 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
   void dispose() {
     if (_playing) unawaited(_screenAwake.keepOn(false));
     _timer?.cancel();
+    _vibration?.cancel();
     super.dispose();
   }
 
@@ -153,6 +158,7 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
     } else {
       _timer?.cancel();
       _timer = null;
+      _vibration?.cancel();
       _onBreak = false;
     }
     unawaited(_screenAwake.keepOn(playing));
@@ -164,6 +170,7 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
       widget.words.sublist(_index, end),
       wpm: _settings.wordsPerMinute,
       paragraphEnd: _paragraphEnd(end - 1),
+      pauseScale: _settings.punctuationPause.scale,
     );
     _timer = Timer(delay, () => _advance(delay));
   }
@@ -197,9 +204,17 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
             _sinceBreak,
             widget.words[end - 1],
             paragraphEnd: _paragraphEnd(end - 1),
+            every: _settings.focusBreakEvery,
           )) {
         _onBreak = true;
-        _timer = Timer(rsvpFocusBreakLength, _endBreak);
+        final length = _settings.focusBreakLength;
+        _timer = Timer(length, _endBreak);
+        if (_settings.breakVibration) {
+          _vibration = Timer(
+            length - rsvpBreakVibrationLead,
+            () => unawaited(HapticFeedback.vibrate()),
+          );
+        }
         return;
       }
       _index = end;
@@ -225,6 +240,7 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
       _index = _start(index.clamp(0, widget.words.length - 1));
       if (_playing) {
         _timer!.cancel();
+        _vibration?.cancel();
         _onBreak = false;
         _schedule();
       }
@@ -430,15 +446,78 @@ class RsvpWordView extends StatelessWidget {
         const Spacer(flex: _anchorFlexAfter),
       ],
     );
-    Text part(String text, Key key, TextAlign align, [Color? color]) => Text(
-      text,
-      key: key,
-      textAlign: align,
-      maxLines: 1,
-      softWrap: false,
-      overflow: TextOverflow.clip,
-      style: color == null ? style : style.copyWith(color: color),
+    final scaler = MediaQuery.textScalerOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final fitted = _fitted(
+          constraints.maxWidth,
+          scaler,
+          before: before,
+          anchor: anchor,
+          after: after,
+        );
+        Text part(String text, Key key, TextAlign align, [Color? color]) =>
+            Text(
+              text,
+              key: key,
+              textAlign: align,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.clip,
+              style: color == null ? fitted : fitted.copyWith(color: color),
+            );
+        return _layout(scheme, guide, part, before, anchor, after);
+      },
     );
+  }
+
+  /// [style], drawn smaller if the parts left and right of the anchor do
+  /// not fit into their share of [width], so that a long word is shown
+  /// whole.
+  TextStyle _fitted(
+    double width,
+    TextScaler scaler, {
+    required String before,
+    required String anchor,
+    required String after,
+  }) {
+    double widthOf(String text) {
+      if (text.isEmpty) return 0;
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final w = painter.width;
+      painter.dispose();
+      return w;
+    }
+
+    if (!width.isFinite) return style;
+    final room = width - widthOf(anchor);
+    const flexes = _anchorFlexBefore + _anchorFlexAfter;
+    final left = room * _anchorFlexBefore / flexes;
+    final right = room * _anchorFlexAfter / flexes;
+    final b = widthOf(before);
+    final a = widthOf(after);
+    var scale = 1.0;
+    if (b > left) scale = min(scale, left / b);
+    if (a > right) scale = min(scale, right / a);
+    if (scale >= 1) return style;
+    // A little extra, since the anchor letter shrinks as well.
+    final size = (style.fontSize ?? 14) * scale * 0.98;
+    return style.copyWith(fontSize: size);
+  }
+
+  Widget _layout(
+    ColorScheme scheme,
+    Widget guide,
+    Text Function(String, Key, TextAlign, [Color?]) part,
+    String before,
+    String anchor,
+    String after,
+  ) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [

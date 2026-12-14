@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show min;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart'
@@ -194,6 +195,10 @@ class _BlockListState extends ConsumerState<_BlockList> {
   /// Block at the scroll origin; jumps (links, search) move it.
   late int _start = widget.initialIndex.clamp(0, _blocks.length);
 
+  /// Block last saved as the reading position; handed to every new
+  /// [_Actions], since the screen makes one on each build.
+  late int _here = _start;
+
   /// The last search, shown again when the search is reopened.
   String _query = '';
 
@@ -225,6 +230,21 @@ class _BlockListState extends ConsumerState<_BlockList> {
 
   /// The selected range of each block that has a selection, with offsets
   /// in its block text.
+  /// Speed reads from the start of the selection [ranges] to the end.
+  void _speedReadFrom(Map<int, (int, int)> ranges) {
+    final block = ranges.keys.reduce(min);
+    unawaited(
+      speedReadPassages(
+        context,
+        title: widget.title,
+        passages: MarkdownScreen._texts(widget.doc, block),
+        offset: ranges[block]!.$1,
+        onStop: _jumpTo,
+        onMark: widget.actions.mark,
+      ),
+    );
+  }
+
   Map<int, (int, int)> _selectedRanges() {
     final ranges = <int, (int, int)>{};
     for (final MapEntry(key: block, value: texts) in _selections.entries) {
@@ -358,6 +378,7 @@ class _BlockListState extends ConsumerState<_BlockList> {
   }
 
   void _save(int index) {
+    _here = index;
     widget.actions.top = index;
     unawaited(
       ref
@@ -405,6 +426,7 @@ class _BlockListState extends ConsumerState<_BlockList> {
   @override
   Widget build(BuildContext context) {
     widget.actions
+      ..top = _here
       ..search = _search
       ..jumpTo = _jumpTo
       ..mark = (block, start, end) =>
@@ -450,6 +472,7 @@ class _BlockListState extends ConsumerState<_BlockList> {
               title: widget.title,
               selected: _selected,
               hideToolbar: state.hideToolbar,
+              fromHere: ranges.isEmpty ? null : () => _speedReadFrom(ranges),
             ),
             ...state.contextMenuButtonItems,
           ],

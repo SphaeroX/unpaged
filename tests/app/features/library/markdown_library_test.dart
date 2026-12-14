@@ -114,7 +114,7 @@ void main() {
         .thenAnswer((_) async => BytesPdfSource('my_notes.md', notes));
 
     await tester.pumpWidget(buildTestApp(overrides: overrides()));
-    await tester.tap(find.text('Open PDF'));
+    await tester.tap(find.text('Open file'));
     await settleIo(tester);
 
     expect(find.byType(MarkdownScreen), findsOneWidget);
@@ -156,7 +156,7 @@ void main() {
     await tester.pumpWidget(
       buildTestApp(overrides: overrides(), locale: const Locale('de')),
     );
-    await tester.tap(find.text('PDF öffnen'));
+    await tester.tap(find.text('Datei öffnen'));
     await settleIo(tester);
 
     expect(
@@ -176,7 +176,7 @@ void main() {
     );
 
     await tester.pumpWidget(buildTestApp(overrides: overrides()));
-    await tester.tap(find.text('Open PDF'));
+    await tester.tap(find.text('Open file'));
     await settleIo(tester);
 
     expect(

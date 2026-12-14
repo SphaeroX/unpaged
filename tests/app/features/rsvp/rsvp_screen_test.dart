@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Scaffold, Theme;
@@ -310,6 +311,96 @@ void main() {
     await tester.pump(const Duration(milliseconds: 2500));
     expect(find.text('Short break'), findsNothing);
     expect(find.text('1002 / 1002'), findsOneWidget);
+    await env.unmount(tester);
+  });
+
+  testWidgets('focus breaks follow the interval and length set', (
+    tester,
+  ) async {
+    await tester.runAsync(
+      () => ExperimentalSettingsRepository(env.db).save(
+        const ExperimentalSettings(
+          speedReading: true,
+          wordsPerMinute: 1000,
+          focusBreakEvery: Duration(seconds: 30),
+          focusBreakLength: Duration(seconds: 5),
+        ),
+      ),
+    );
+    await pumpRsvp(tester, [...List.filled(500, 'wort'), 'Ende.', 'Weiter']);
+
+    await tester.tap(find.byTooltip('Play'));
+    await tester.pump(const Duration(seconds: 30));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Short break'), findsOneWidget);
+
+    await tester.pump(const Duration(milliseconds: 2500));
+    expect(find.text('Short break'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 2500));
+    expect(find.text('Short break'), findsNothing);
+    await env.unmount(tester);
+  });
+
+  Future<List<String>> recordHaptics(WidgetTester tester) async {
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method.startsWith('HapticFeedback')) calls.add(call.method);
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    return calls;
+  }
+
+  testWidgets('if set, the phone vibrates shortly before a break ends', (
+    tester,
+  ) async {
+    final haptics = await recordHaptics(tester);
+    await tester.runAsync(
+      () => ExperimentalSettingsRepository(env.db).save(
+        const ExperimentalSettings(
+          speedReading: true,
+          wordsPerMinute: 1000,
+          breakVibration: true,
+        ),
+      ),
+    );
+    await pumpRsvp(tester, minute);
+
+    await tester.tap(find.byTooltip('Play'));
+    await tester.pump(const Duration(seconds: 60));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Short break'), findsOneWidget);
+    expect(haptics, isEmpty);
+
+    await tester.pump(const Duration(milliseconds: 2100));
+    expect(haptics, ['HapticFeedback.vibrate']);
+    expect(find.text('Short break'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Short break'), findsNothing);
+    await env.unmount(tester);
+  });
+
+  testWidgets('without the setting a break ends without vibrating', (
+    tester,
+  ) async {
+    final haptics = await recordHaptics(tester);
+    await setSpeed(tester);
+    await pumpRsvp(tester, minute);
+
+    await tester.tap(find.byTooltip('Play'));
+    await tester.pump(const Duration(seconds: 60));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 2500));
+    expect(find.text('Short break'), findsNothing);
+    expect(haptics, isEmpty);
     await env.unmount(tester);
   });
 

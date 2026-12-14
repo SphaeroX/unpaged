@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:reflow_engine/reflow_engine.dart';
@@ -17,9 +18,11 @@ import 'package:unpaged/features/reader/presentation/reader_screen.dart';
 import 'package:unpaged/features/rsvp/presentation/rsvp_screen.dart';
 import 'package:unpaged/features/settings/data/experimental_settings_repository.dart';
 import 'package:unpaged/features/settings/domain/experimental_settings.dart';
+import 'package:unpaged/features/settings/presentation/experimental_settings_controller.dart';
 
 import '../../helpers/ebook_files.dart';
 import '../../helpers/menu.dart';
+import '../../helpers/selection.dart';
 import '../../helpers/test_app.dart';
 import '../../helpers/test_env.dart';
 
@@ -133,30 +136,42 @@ void main() {
     return [for (final a in list!) (a.blockId, a.start, a.end, a.quote)];
   }
 
+  /// Reads from the beginning, steps [steps] words ahead and leaves; the
+  /// app bar is then built anew (a setting changes), and speed reading
+  /// starts again "From here".
+  Future<void> leaveRebuildAndReadFromHere(
+    WidgetTester tester,
+    Type screen,
+    int steps,
+  ) async {
+    await chooseFromMenu(tester, 'Speed read');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('From the beginning'));
+    await settleIo(tester);
+    await readAndLeave(tester, steps);
+    await tester.runAsync(
+      () =>
+          ProviderScope.containerOf(tester.element(find.byType(screen)))
+              .read(experimentalSettingsProvider.notifier)
+              .change((s) => s.faster()),
+    );
+    await settleIo(tester);
+    await chooseFromMenu(tester, 'Speed read');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('From here'));
+    await settleIo(tester);
+  }
+
   List<String> shownWords(WidgetTester tester) =>
       tester.widget<RsvpScreen>(find.byType(RsvpScreen)).words;
 
+  /// Selects from character [start] to [end] of [text] (word by word).
   Future<void> selectInField(
     WidgetTester tester,
     String text,
     int start,
     int end,
-  ) async {
-    final state = tester.state<EditableTextState>(
-      find.byWidgetPredicate(
-        (w) => w is EditableText && w.controller.text == text,
-      ),
-    );
-    state.userUpdateTextEditingValue(
-      state.textEditingValue.copyWith(
-        selection: TextSelection(baseOffset: start, extentOffset: end),
-      ),
-      SelectionChangedCause.longPress,
-    );
-    await tester.pump();
-    state.showToolbar();
-    await tester.pumpAndSettle();
-  }
+  ) => selectWords(tester, text, start, toText: text, toIndex: end - 1);
 
   group('reflowed PDF', () {
     Future<void> open(WidgetTester tester) async {
@@ -222,6 +237,16 @@ void main() {
       await env.unmount(tester);
     });
 
+    testWidgets('from here starts where speed reading stopped', (tester) async {
+      await enableSpeedReading(tester);
+      await open(tester);
+
+      await leaveRebuildAndReadFromHere(tester, ReaderScreen, 2);
+
+      expect(shownWords(tester).first, 'The');
+      await env.unmount(tester);
+    });
+
     testWidgets('the sentence being read can be highlighted', (tester) async {
       await enableSpeedReading(tester);
       await open(tester);
@@ -245,6 +270,21 @@ void main() {
       await settleIo(tester);
 
       expect(shownWords(tester), ['quick', 'brown']);
+      await env.unmount(tester);
+    });
+
+    testWidgets('a single selected word reads on from there', (tester) async {
+      await enableSpeedReading(tester);
+      await open(tester);
+
+      await selectInField(tester, 'The quick brown fox jumps.', 4, 9);
+      expect(find.text('Speed read'), findsNothing);
+      await tester.tap(find.text('Speed read from here'));
+      await settleIo(tester);
+
+      expect(shownWords(tester), ['quick', 'brown', 'fox', 'jumps.']);
+      await readAndLeave(tester, 1);
+      expect(await savedBlock(tester), 'p1b2');
       await env.unmount(tester);
     });
   });
@@ -283,6 +323,24 @@ void main() {
 
       await readAndLeave(tester, 3);
       expect(await savedBlock(tester), 'e2');
+      await env.unmount(tester);
+    });
+
+    testWidgets('from here starts where speed reading stopped', (tester) async {
+      await enableSpeedReading(tester);
+      await tester.runAsync(() => addBook(BookFormat.epub, bytes: epub));
+      await pump(
+        tester,
+        const EbookScreen(
+          bookId: 'abc',
+          title: 'Book',
+          format: BookFormat.epub,
+        ),
+      );
+
+      await leaveRebuildAndReadFromHere(tester, EbookScreen, 4);
+
+      expect(shownWords(tester), ['Vier', 'fünf.']);
       await env.unmount(tester);
     });
 
@@ -326,6 +384,28 @@ void main() {
       expect(shownWords(tester), ['zwei', 'drei.']);
       await env.unmount(tester);
     });
+
+    testWidgets('a single selected word reads on from there', (tester) async {
+      await enableSpeedReading(tester);
+      await tester.runAsync(() => addBook(BookFormat.epub, bytes: epub));
+      await pump(
+        tester,
+        const EbookScreen(
+          bookId: 'abc',
+          title: 'Book',
+          format: BookFormat.epub,
+        ),
+      );
+
+      await selectInField(tester, 'Eins zwei drei.', 5, 9);
+      await tester.tap(find.text('Speed read from here'));
+      await settleIo(tester);
+
+      expect(shownWords(tester), ['zwei', 'drei.', 'Vier', 'fünf.']);
+      await readAndLeave(tester, 2);
+      expect(await savedBlock(tester), 'e2');
+      await env.unmount(tester);
+    });
   });
 
   group('Markdown', () {
@@ -361,6 +441,16 @@ void main() {
       await env.unmount(tester);
     });
 
+    testWidgets('from here starts where speed reading stopped', (tester) async {
+      await enableSpeedReading(tester);
+      await open(tester);
+
+      await leaveRebuildAndReadFromHere(tester, MarkdownScreen, 4);
+
+      expect(shownWords(tester), ['Punkt', 'eins']);
+      await env.unmount(tester);
+    });
+
     testWidgets('the sentence being read can be highlighted', (tester) async {
       await enableSpeedReading(tester);
       await open(tester);
@@ -375,7 +465,7 @@ void main() {
       await env.unmount(tester);
     });
 
-    testWidgets('a selected word is read on its own', (tester) async {
+    testWidgets('a single selected word reads on from there', (tester) async {
       await enableSpeedReading(tester);
       await open(tester);
 
@@ -385,10 +475,16 @@ void main() {
             const Offset(8, 8),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Speed read'));
+      await tester.tap(find.text('Speed read from here'));
       await settleIo(tester);
 
-      expect(shownWords(tester), ['Erster']);
+      expect(shownWords(tester), [
+        'Erster',
+        'Absatz',
+        'hier.',
+        'Punkt',
+        'eins',
+      ]);
       await env.unmount(tester);
     });
   });

@@ -33,24 +33,64 @@ List<MenuEntry> speedReadEntries(
       onSelected: () async {
         final passages = await _choose(context, fromHere, fromStart);
         if (passages == null || !context.mounted) return;
-        final read = rsvpPassageWords(passages);
-        await RsvpScreen.show(
+        await speedReadPassages(
           context,
           title: title,
-          words: read.words,
-          blocks: read.blocks,
-          onStop: (word) => onStop(read.blocks[word]),
-          onMarkSentence: onMark == null
-              ? null
-              : (first, last) => onMark(
-                  read.blocks[first],
-                  read.starts[first],
-                  read.starts[last] + read.words[last].length,
-                ),
+          passages: passages,
+          onStop: onStop,
+          onMark: onMark,
         );
       },
     ),
 ];
+
+/// Opens speed reading for [passages], leaving out the words of the first
+/// passage that end before [offset] in its text. When reading pauses or
+/// is left, [onStop] gets the block reached; [onMark] highlights a range
+/// (block, start, end) of a block's text.
+Future<void> speedReadPassages(
+  BuildContext context, {
+  required String title,
+  required List<RsvpPassage> passages,
+  required ValueChanged<int> onStop,
+  int offset = 0,
+  void Function(int block, int start, int end)? onMark,
+}) {
+  final all = rsvpPassageWords(passages);
+  var from = 0;
+  if (passages.isNotEmpty) {
+    final first = passages.first.block;
+    while (from < all.words.length &&
+        all.blocks[from] == first &&
+        all.starts[from] + all.words[from].length <= offset) {
+      from++;
+    }
+  }
+  final words = all.words.sublist(from);
+  final blocks = all.blocks.sublist(from);
+  final starts = all.starts.sublist(from);
+  return RsvpScreen.show(
+    context,
+    title: title,
+    words: words,
+    blocks: blocks,
+    onStop: (word) => onStop(blocks[word]),
+    onMarkSentence: onMark == null
+        ? null
+        : (first, last) => onMark(
+            blocks[first],
+            starts[first],
+            starts[last] + words[last].length,
+          ),
+  );
+}
+
+/// Whether [selected] is a single word: speed reading then goes on from
+/// it instead of reading only the selection.
+bool isSingleWord(String selected) {
+  final text = selected.trim();
+  return text.isNotEmpty && !text.contains(RegExp(r'\s'));
+}
 
 /// Opens speed reading for the words of [texts].
 Future<void> openSpeedReading(
@@ -59,24 +99,46 @@ Future<void> openSpeedReading(
   required List<String> texts,
 }) => RsvpScreen.show(context, title: title, words: rsvpWords(texts));
 
-/// The text-selection action "Speed read" for [selected], or none while
-/// speed reading is switched off.
+/// The text-selection action for [selected], or none while speed reading
+/// is switched off: "Speed read from here" for a single word, if
+/// [fromHere] can read on from it, otherwise "Speed read" for the
+/// selection alone ([read], by default in a new speed reading).
 List<ContextMenuButtonItem> speedReadSelectionItems(
   BuildContext context, {
   required bool enabled,
   required String title,
   required String selected,
   required VoidCallback hideToolbar,
-}) => [
-  if (enabled && selected.trim().isNotEmpty)
+  VoidCallback? fromHere,
+  ValueChanged<String>? read,
+}) {
+  if (!enabled || selected.trim().isEmpty) return const [];
+  final l10n = AppLocalizations.of(context);
+  if (fromHere != null && isSingleWord(selected)) {
+    return [
+      ContextMenuButtonItem(
+        label: l10n.speedReadFromWord,
+        onPressed: () {
+          hideToolbar();
+          fromHere();
+        },
+      ),
+    ];
+  }
+  return [
     ContextMenuButtonItem(
-      label: AppLocalizations.of(context).speedRead,
+      label: l10n.speedRead,
       onPressed: () {
         hideToolbar();
+        if (read != null) {
+          read(selected);
+          return;
+        }
         unawaited(openSpeedReading(context, title: title, texts: [selected]));
       },
     ),
-];
+  ];
+}
 
 Future<List<RsvpPassage>?> _choose(
   BuildContext context,

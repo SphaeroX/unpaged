@@ -1,60 +1,41 @@
 import 'dart:typed_data';
 
-import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:unpaged/core/widgets/image_zoom_screen.dart';
 import 'package:unpaged/features/ebook/domain/ebook_document.dart';
 import 'package:unpaged/features/markdown/domain/markdown_document.dart';
 import 'package:unpaged/features/markdown/presentation/markdown_table.dart';
 import 'package:unpaged/features/markdown/presentation/markdown_view.dart';
-import 'package:unpaged/l10n/gen/app_localizations.dart';
 
-/// A marked range of a block's text: highlight or search hit.
-typedef TextMark = ({int start, int end, Color color});
-
-/// What a text block offers when text in it is selected or tapped.
-class EbookTextActions {
-  const new({
-    required this.onLink,
-    required this.onHighlight,
-    required this.onTapOffset,
-    this.onSpeedRead,
-  });
-
-  /// A link was tapped.
-  final ValueChanged<String> onLink;
-
-  /// "Highlight" or "Add note" was chosen for a selection.
-  final void Function(TextSelection selection, {required bool note})
-  onHighlight;
-
-  /// The text was tapped at this offset (to open a highlight there).
-  final ValueChanged<int> onTapOffset;
-
-  /// "Speed read" was chosen for this selected text; `null` hides the
-  /// action (speed reading switched off).
-  final ValueChanged<String>? onSpeedRead;
-}
-
-/// One block of an eBook: selectable text with highlights, a picture, a
-/// table or a rule.
+/// One block of an eBook: text with highlights, a picture, a table or a
+/// rule. The text is selected through the `SelectionArea` around the
+/// list, so a selection can run over several blocks; [selection] reports
+/// the part inside this block.
 class EbookBlockView extends StatelessWidget {
   const new({
     required this.block,
     required this.style,
-    required this.actions,
+    required this.onLink,
     this.image,
     this.marks = const [],
+    this.selection,
     super.key,
   });
 
   final EbookBlock block;
   final MarkdownStyle style;
-  final EbookTextActions actions;
+
+  /// Called with the target of a tapped link.
+  final ValueChanged<String> onLink;
 
   /// Bytes of the picture of an image block.
   final Uint8List? image;
-  final List<TextMark> marks;
+
+  /// Highlights and search hits, with offsets in the block text.
+  final List<MdMark> marks;
+
+  /// Reports the selection inside the block text.
+  final SelectionListenerNotifier? selection;
 
   static const _headingScale = [1.5, 1.3, 1.15, 1.05, 1.0, 0.9];
 
@@ -125,11 +106,7 @@ class EbookBlockView extends StatelessWidget {
       EbookBlockKind.image => _Picture(bytes: image, description: block.text),
       EbookBlockKind.table => Padding(
         padding: EdgeInsets.only(bottom: body.gap),
-        child: MarkdownTable(
-          table: block.table!,
-          style: body,
-          onLink: actions.onLink,
-        ),
+        child: MarkdownTable(table: block.table!, style: body, onLink: onLink),
       ),
       EbookBlockKind.rule => Divider(
         height: size * 1.6,
@@ -153,145 +130,15 @@ class EbookBlockView extends StatelessWidget {
     );
   }
 
-  Widget _text(TextStyle base) => _MarkedText(
-    inlines: block.kind == EbookBlockKind.code
-        ? [MdInline(block.code)]
-        : block.inlines,
+  Widget _text(TextStyle base) => MarkdownText(
+    block.kind == EbookBlockKind.code ? [MdInline(block.code)] : block.inlines,
+    style: style,
+    onLink: onLink,
     base: base,
-    scheme: style.scheme,
+    align: block.center ? TextAlign.center : null,
     marks: marks,
-    actions: actions,
-    center: block.center,
+    selection: selection,
   );
-}
-
-/// Selectable formatted text with marked ranges and tappable links.
-class _MarkedText extends StatefulWidget {
-  const new({
-    required this.inlines,
-    required this.base,
-    required this.scheme,
-    required this.marks,
-    required this.actions,
-    required this.center,
-  });
-
-  final List<MdInline> inlines;
-  final TextStyle base;
-  final ColorScheme scheme;
-  final List<TextMark> marks;
-  final EbookTextActions actions;
-  final bool center;
-
-  @override
-  State<_MarkedText> createState() => _MarkedTextState();
-}
-
-class _MarkedTextState extends State<_MarkedText> {
-  /// One recognizer per link target; they outlive rebuilds.
-  final _taps = <String, TapGestureRecognizer>{};
-
-  @override
-  void dispose() {
-    for (final tap in _taps.values) {
-      tap.dispose();
-    }
-    super.dispose();
-  }
-
-  TapGestureRecognizer _tap(String link) => _taps.putIfAbsent(
-    link,
-    () => TapGestureRecognizer()..onTap = () => widget.actions.onLink(link),
-  );
-
-  /// The runs, split where marks begin and end; marked pieces get the
-  /// colour of the last mark covering them.
-  TextSpan _span() {
-    final size = widget.base.fontSize!;
-    final cuts = <int>{
-      for (final m in widget.marks) ...[m.start, m.end],
-    };
-    final children = <TextSpan>[];
-    var offset = 0;
-    for (final inline in widget.inlines) {
-      final style = markdownInlineStyle(inline, widget.scheme, size);
-      final recognizer = inline.link == null ? null : _tap(inline.link!);
-      final end = offset + inline.text.length;
-      final points = [
-        offset,
-        ...cuts.where((c) => c > offset && c < end).toList()..sort(),
-        end,
-      ];
-      for (var i = 0; i + 1 < points.length; i++) {
-        final from = points[i];
-        final to = points[i + 1];
-        if (to <= from) continue;
-        Color? color;
-        for (final m in widget.marks) {
-          if (m.start <= from && m.end >= to) color = m.color;
-        }
-        children.add(
-          TextSpan(
-            text: inline.text.substring(from - offset, to - offset),
-            style: color == null
-                ? style
-                : style.copyWith(backgroundColor: color),
-            recognizer: recognizer,
-          ),
-        );
-      }
-      offset = end;
-    }
-    return TextSpan(style: widget.base, children: children);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return SelectableText.rich(
-      _span(),
-      textAlign: widget.center ? TextAlign.center : null,
-      onSelectionChanged: (selection, cause) {
-        if (cause == SelectionChangedCause.tap && selection.isCollapsed) {
-          widget.actions.onTapOffset(selection.baseOffset);
-        }
-      },
-      contextMenuBuilder: (context, state) {
-        final selection = state.textEditingValue.selection;
-        return AdaptiveTextSelectionToolbar.buttonItems(
-          anchors: state.contextMenuAnchors,
-          // App actions first: Android hides trailing items behind ⋮.
-          buttonItems: [
-            if (!selection.isCollapsed) ...[
-              ContextMenuButtonItem(
-                label: l10n.highlight,
-                onPressed: () {
-                  state.hideToolbar();
-                  widget.actions.onHighlight(selection, note: false);
-                },
-              ),
-              ContextMenuButtonItem(
-                label: l10n.addNote,
-                onPressed: () {
-                  state.hideToolbar();
-                  widget.actions.onHighlight(selection, note: true);
-                },
-              ),
-              if (widget.actions.onSpeedRead case final read?)
-                ContextMenuButtonItem(
-                  label: l10n.speedRead,
-                  onPressed: () {
-                    state.hideToolbar();
-                    read(selection.textInside(state.textEditingValue.text));
-                  },
-                ),
-            ],
-            ...state.contextMenuButtonItems,
-          ],
-        );
-      },
-    );
-  }
 }
 
 /// A picture of the book, at most its own size and the screen's width;

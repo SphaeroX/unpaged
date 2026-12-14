@@ -18,7 +18,7 @@ void main() {
       await tester.pumpWidget(buildTestApp(overrides: env.overrides));
       await settleIo(tester);
 
-      expect(find.text('Open PDF'), findsOneWidget);
+      expect(find.text('Open file'), findsOneWidget);
       await env.unmount(tester);
     });
 
@@ -28,7 +28,7 @@ void main() {
       );
       await settleIo(tester);
 
-      expect(find.text('PDF öffnen'), findsOneWidget);
+      expect(find.text('Datei öffnen'), findsOneWidget);
       await env.unmount(tester);
     });
   });

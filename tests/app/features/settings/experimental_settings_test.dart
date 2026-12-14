@@ -95,6 +95,75 @@ void main() {
       );
     });
 
+    test('focus breaks come every minute for 2.5 s by default', () {
+      const s = ExperimentalSettings.defaults;
+      expect(s.focusBreakEvery, const Duration(minutes: 1));
+      expect(s.focusBreakLength, const Duration(milliseconds: 2500));
+      expect(s.punctuationPause, PunctuationPause.normal);
+    });
+
+    test('how often breaks come moves in 30 s steps from 30 s to 5 min', () {
+      const s = ExperimentalSettings.defaults;
+      expect(s.breaksLessOften().focusBreakEvery, const Duration(seconds: 90));
+      expect(s.breaksMoreOften().focusBreakEvery, const Duration(seconds: 30));
+      expect(
+        s.breaksMoreOften().breaksMoreOften().focusBreakEvery,
+        const Duration(seconds: 30),
+      );
+      expect(
+        s.copyWith(focusBreakEvery: const Duration(hours: 1)).focusBreakEvery,
+        const Duration(minutes: 5),
+      );
+    });
+
+    test('break length moves in 0.5 s steps from 1 s to 10 s', () {
+      const s = ExperimentalSettings.defaults;
+      expect(s.longerBreaks().focusBreakLength, const Duration(seconds: 3));
+      expect(s.shorterBreaks().focusBreakLength, const Duration(seconds: 2));
+      expect(
+        s.copyWith(focusBreakLength: Duration.zero).focusBreakLength,
+        const Duration(seconds: 1),
+      );
+      expect(
+        s
+            .copyWith(focusBreakLength: const Duration(minutes: 1))
+            .focusBreakLength,
+        const Duration(seconds: 10),
+      );
+    });
+
+    test('break timing and pauses at punctuation are kept', () {
+      final s = ExperimentalSettings.defaults.copyWith(
+        focusBreakEvery: const Duration(minutes: 3),
+        focusBreakLength: const Duration(seconds: 5),
+        punctuationPause: PunctuationPause.long,
+      );
+      expect(ExperimentalSettings.fromMap(s.toMap()), s);
+      expect(s, isNot(ExperimentalSettings.defaults));
+      expect(s.hashCode, isNot(ExperimentalSettings.defaults.hashCode));
+      expect(
+        ExperimentalSettings.fromMap(const {
+          'breakEvery': 'often',
+          'breakLength': '-',
+          'punctuationPause': 'huge',
+        }),
+        ExperimentalSettings.defaults,
+      );
+    });
+
+    test('vibrating at the end of a break is off by default and kept', () {
+      expect(ExperimentalSettings.defaults.breakVibration, isFalse);
+      final on = ExperimentalSettings.defaults.copyWith(breakVibration: true);
+      expect(ExperimentalSettings.fromMap(on.toMap()), on);
+      expect(on, isNot(ExperimentalSettings.defaults));
+    });
+
+    test('pauses at punctuation scale the extra time', () {
+      expect(PunctuationPause.short.scale, 0.5);
+      expect(PunctuationPause.normal.scale, 1);
+      expect(PunctuationPause.long.scale, 1.5);
+    });
+
     test('unknown or broken values fall back to the defaults', () {
       expect(
         ExperimentalSettings.fromMap(const {

@@ -8,6 +8,7 @@ import 'package:unpaged/core/pdf/pdf_adapter.dart';
 import 'package:unpaged/features/reader/presentation/reader_screen.dart';
 
 import '../../helpers/menu.dart';
+import '../../helpers/selection.dart';
 import '../../helpers/test_app.dart';
 import '../../helpers/test_env.dart';
 
@@ -30,14 +31,7 @@ final _doc = ReflowDocument(
 
 /// Text spans of the reader block showing [text] that have a background.
 List<String> markedIn(WidgetTester tester, String text) {
-  final editable = tester.widget<EditableText>(
-    find.descendant(
-      of: find.byWidgetPredicate(
-        (w) => w is SelectableText && w.textSpan!.toPlainText() == text,
-      ),
-      matching: find.byType(EditableText),
-    ),
-  );
+  final span = richSpanOf(tester, text);
   final marked = <String>[];
   void walk(InlineSpan s) {
     if (s is TextSpan && s.text != null && s.style?.backgroundColor != null) {
@@ -49,12 +43,7 @@ List<String> markedIn(WidgetTester tester, String text) {
     });
   }
 
-  walk(
-    editable.controller.buildTextSpan(
-      context: tester.element(find.byWidget(editable)),
-      withComposing: false,
-    ),
-  );
+  walk(span);
   return marked;
 }
 

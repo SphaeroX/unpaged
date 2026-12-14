@@ -91,7 +91,7 @@ void main() {
         .thenAnswer((_) async => BytesPdfSource('tales.epub', epub));
 
     await tester.pumpWidget(buildTestApp(overrides: overrides()));
-    await tester.tap(find.text('Open PDF'));
+    await tester.tap(find.text('Open file'));
     await settleIo(tester);
 
     expect(find.byType(EbookScreen), findsOneWidget);
@@ -108,7 +108,7 @@ void main() {
     );
 
     await tester.pumpWidget(buildTestApp(overrides: overrides()));
-    await tester.tap(find.text('Open PDF'));
+    await tester.tap(find.text('Open file'));
     await settleIo(tester);
 
     expect(
@@ -125,7 +125,7 @@ void main() {
     );
 
     await tester.pumpWidget(buildTestApp(overrides: overrides()));
-    await tester.tap(find.text('Open PDF'));
+    await tester.tap(find.text('Open file'));
     await settleIo(tester);
 
     expect(find.text('This eBook could not be opened.'), findsOneWidget);

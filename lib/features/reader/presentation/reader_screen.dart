@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' show max, min;
 
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,6 +17,8 @@ import 'package:unpaged/features/annotations/data/annotation_repository.dart';
 import 'package:unpaged/features/annotations/domain/annotation.dart';
 import 'package:unpaged/features/annotations/domain/reanchor.dart';
 import 'package:unpaged/features/annotations/presentation/annotation_sheets.dart';
+import 'package:unpaged/features/markdown/domain/markdown_document.dart';
+import 'package:unpaged/features/markdown/presentation/markdown_view.dart';
 import 'package:unpaged/features/progress/data/reading_position_repository.dart';
 import 'package:unpaged/features/progress/domain/reading_position.dart';
 import 'package:unpaged/features/reflow/data/reflow_store.dart';
@@ -275,6 +278,10 @@ class _BlockListState extends ConsumerState<_BlockList> {
   /// Block at the scroll origin; jumps (fast scrolling, search) move it.
   late int _start = widget.initialIndex.clamp(0, _blocks.length);
 
+  /// Block last saved as the reading position; handed to every new
+  /// [_CurrentBlock], since the screen makes one on each build.
+  late int _here = _start;
+
   /// Block at the top of the viewport, for the fast-scroll thumb.
   late int _top = _start;
 
@@ -299,6 +306,9 @@ class _BlockListState extends ConsumerState<_BlockList> {
 
   @override
   void dispose() {
+    for (final n in _selections.values) {
+      n.dispose();
+    }
     _session.dispose();
     _scroll.dispose();
     super.dispose();
@@ -408,6 +418,7 @@ class _BlockListState extends ConsumerState<_BlockList> {
   }
 
   void _save(int index) {
+    _here = index;
     final block = _blocks[index];
     widget.current
       ..page = block.page
@@ -427,6 +438,105 @@ class _BlockListState extends ConsumerState<_BlockList> {
     );
   }
 
+  /// Per block, the notifier that reports the selection inside its text.
+  final _selections = <int, SelectionListenerNotifier>{};
+
+  /// The selected text, for speed reading it.
+  String _selected = '';
+
+  /// The selected range of each block that has a selection, with offsets
+  /// in its block text.
+  Map<int, (int, int)> _selectedRanges() => {
+    for (final MapEntry(key: block, value: n) in _selections.entries)
+      if (n.registered)
+        if (n.selection.range case final range?
+            when range.startOffset != range.endOffset)
+          block: (
+            min(range.startOffset, range.endOffset),
+            max(range.startOffset, range.endOffset),
+          ),
+  };
+
+  /// Saves one highlight per block in [ranges], all with the same note.
+  Future<void> _highlight(
+    Map<int, (int, int)> ranges, {
+    bool note = false,
+  }) async {
+    if (ranges.isEmpty) return;
+    String? text;
+    if (note) {
+      text = await askForNote(context);
+      if (text == null) return;
+    }
+    for (final MapEntry(key: index, value: (start, end)) in ranges.entries) {
+      final block = _blocks[index];
+      final from = start.clamp(0, block.text.length);
+      final to = end.clamp(from, block.text.length);
+      if (block.text.substring(from, to).trim().isEmpty) continue;
+      await _saveHighlight(
+        ref,
+        bookId: widget.bookId,
+        block: block,
+        engineVersion: widget.doc.engineVersion,
+        start: from,
+        end: to,
+        note: text,
+      );
+    }
+  }
+
+  /// Speed reads from the start of the selection [ranges] to the end.
+  void _speedReadFrom(Map<int, (int, int)> ranges) {
+    final block = ranges.keys.reduce(min);
+    unawaited(
+      speedReadPassages(
+        context,
+        title: widget.title,
+        passages: ReaderScreen._texts(widget.doc, block),
+        offset: ranges[block]!.$1,
+        onStop: _jumpTo,
+        onMark: widget.current.mark,
+      ),
+    );
+  }
+
+  /// The toolbar of a selection: highlight, note, speed reading, then the
+  /// standard entries (Android hides trailing items behind ⋮).
+  Widget _toolbar(BuildContext context, SelectableRegionState state) {
+    final l10n = AppLocalizations.of(context);
+    final ranges = _selectedRanges();
+    return AdaptiveTextSelectionToolbar.buttonItems(
+      anchors: state.contextMenuAnchors,
+      buttonItems: [
+        if (ranges.isNotEmpty) ...[
+          ContextMenuButtonItem(
+            label: l10n.highlight,
+            onPressed: () {
+              state.hideToolbar();
+              unawaited(_highlight(ranges));
+            },
+          ),
+          ContextMenuButtonItem(
+            label: l10n.addNote,
+            onPressed: () {
+              state.hideToolbar();
+              unawaited(_highlight(ranges, note: true));
+            },
+          ),
+        ],
+        ...speedReadSelectionItems(
+          context,
+          enabled: watchSpeedReading(ref),
+          title: widget.title,
+          selected: _selected,
+          hideToolbar: state.hideToolbar,
+          fromHere: ranges.isEmpty ? null : () => _speedReadFrom(ranges),
+        ),
+        ...state.contextMenuButtonItems,
+      ],
+    );
+  }
+
   Widget _item(int index) {
     final block = _blocks[index];
     final key = _itemKeys.putIfAbsent(index, GlobalKey.new);
@@ -442,9 +552,11 @@ class _BlockListState extends ConsumerState<_BlockList> {
           : _TextBlock(
               block: block,
               bookId: widget.bookId,
-              title: widget.title,
-              engineVersion: widget.doc.engineVersion,
               found: _found?.blockId == block.id ? _found?.match : null,
+              selection: _selections.putIfAbsent(
+                index,
+                SelectionListenerNotifier.new,
+              ),
             ),
     );
   }
@@ -452,6 +564,8 @@ class _BlockListState extends ConsumerState<_BlockList> {
   @override
   Widget build(BuildContext context) {
     widget.current
+      ..page = pageOfBlock(widget.doc, _here)
+      ..index = _here
       ..search = _search
       ..jumpTo = _jumpTo
       ..mark = (block, start, end) => unawaited(
@@ -468,30 +582,34 @@ class _BlockListState extends ConsumerState<_BlockList> {
     final start = _start;
     // Two slivers around a centre: the list starts at [start] without
     // measuring the (variable) heights of the blocks before it.
-    final list = NotificationListener<ScrollEndNotification>(
-      onNotification: _onScrollEnd,
-      child: CustomScrollView(
-        key: _viewportKey,
-        controller: _scroll,
-        center: _centerKey,
-        slivers: [
-          SliverList(
-            delegate: SliverChildBuilderDelegate(
-              (context, i) => _item(start - 1 - i),
-              childCount: start,
-            ),
-          ),
-          SliverPadding(
-            key: _centerKey,
-            padding: const EdgeInsets.only(top: 16, bottom: 32),
-            sliver: SliverList(
+    final list = SelectionArea(
+      onSelectionChanged: (content) => _selected = content?.plainText ?? '',
+      contextMenuBuilder: _toolbar,
+      child: NotificationListener<ScrollEndNotification>(
+        onNotification: _onScrollEnd,
+        child: CustomScrollView(
+          key: _viewportKey,
+          controller: _scroll,
+          center: _centerKey,
+          slivers: [
+            SliverList(
               delegate: SliverChildBuilderDelegate(
-                (context, i) => _item(start + i),
-                childCount: _blocks.length - start,
+                (context, i) => _item(start - 1 - i),
+                childCount: start,
               ),
             ),
-          ),
-        ],
+            SliverPadding(
+              key: _centerKey,
+              padding: const EdgeInsets.only(top: 16, bottom: 32),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, i) => _item(start + i),
+                  childCount: _blocks.length - start,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
     int pageAt(double f) => _blocks[_indexAt(f)].page;
@@ -525,73 +643,25 @@ class _BlockListState extends ConsumerState<_BlockList> {
   }
 }
 
+/// A text block of the eBook view. It is selected through the
+/// `SelectionArea` around the list, so a selection can run over several
+/// blocks; [selection] reports the part inside this block.
 class _TextBlock extends ConsumerWidget {
   const new({
     required this.block,
     required this.bookId,
-    required this.title,
-    required this.engineVersion,
     this.found,
+    this.selection,
   });
 
   final ReflowBlock block;
   final String bookId;
-  final String title;
-  final int engineVersion;
 
   /// A search hit in this block, marked until the next search.
   final TextMatch? found;
 
-  Future<void> _highlight(
-    BuildContext context,
-    WidgetRef ref,
-    TextSelection selection, {
-    bool note = false,
-  }) async {
-    if (selection.isCollapsed) return;
-    String? text;
-    if (note) {
-      text = await askForNote(context);
-      if (text == null) return;
-    }
-    await _saveHighlight(
-      ref,
-      bookId: bookId,
-      block: block,
-      engineVersion: engineVersion,
-      start: selection.start,
-      end: selection.end,
-      note: text,
-    );
-  }
-
-  /// The block text with marked ranges (start, end, colour) as coloured
-  /// spans.
-  static TextSpan _spans(
-    String text,
-    List<(int, int, Color)> marks,
-    TextStyle style,
-  ) {
-    final sorted = [...marks]..sort((a, b) => a.$1.compareTo(b.$1));
-    final children = <TextSpan>[];
-    var pos = 0;
-    for (final (from, to, color) in sorted) {
-      final start = from.clamp(pos, text.length);
-      final end = to.clamp(start, text.length);
-      if (start > pos) children.add(TextSpan(text: text.substring(pos, start)));
-      if (end > start) {
-        children.add(
-          TextSpan(
-            text: text.substring(start, end),
-            style: TextStyle(backgroundColor: color),
-          ),
-        );
-      }
-      pos = end;
-    }
-    if (pos < text.length) children.add(TextSpan(text: text.substring(pos)));
-    return TextSpan(style: style, children: children);
-  }
+  /// Reports the selection inside the block text.
+  final SelectionListenerNotifier? selection;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -626,71 +696,35 @@ class _TextBlock extends ConsumerWidget {
       ),
       _ => (body, EdgeInsets.only(bottom: size * 0.7)),
     };
-    final l10n = AppLocalizations.of(context);
-    final speedReading = watchSpeedReading(ref);
     final all =
         ref.watch(_ebookHighlightsProvider(bookId)).value ??
         const <Annotation>[];
-    final marks = [
-      for (final a in all)
-        if (a.blockId == block.id && !a.orphaned) a,
-    ];
     return Padding(
       padding: padding,
-      child: SelectableText.rich(
-        _spans(block.text, [
-          for (final m in marks)
-            (m.start, m.end, Color(m.color.argb).withValues(alpha: 0.55)),
+      child: MarkdownText(
+        [MdInline(block.text)],
+        style: MarkdownStyle.of(context, settings),
+        onLink: (_) {},
+        base: style,
+        marks: [
+          for (final a in all)
+            if (a.blockId == block.id && !a.orphaned)
+              (
+                start: a.start,
+                end: a.end,
+                color: Color(a.color.argb).withValues(alpha: 0.55),
+                onTap: () => unawaited(showAnnotationSheet(context, ref, a)),
+              ),
           if (found case final f?)
             (
-              f.start,
-              f.end,
-              Theme.of(context).colorScheme.tertiary.withValues(alpha: 0.4),
+              start: f.start,
+              end: f.end,
+              color: Theme.of(context).colorScheme.tertiary
+                  .withValues(alpha: 0.4),
+              onTap: null,
             ),
-        ], style),
-        onSelectionChanged: (selection, cause) {
-          if (cause != SelectionChangedCause.tap || !selection.isCollapsed) {
-            return;
-          }
-          for (final m in marks) {
-            if (selection.baseOffset >= m.start &&
-                selection.baseOffset < m.end) {
-              unawaited(showAnnotationSheet(context, ref, m));
-              return;
-            }
-          }
-        },
-        contextMenuBuilder: (context, state) {
-          final selection = state.textEditingValue.selection;
-          return AdaptiveTextSelectionToolbar.buttonItems(
-            anchors: state.contextMenuAnchors,
-            // App actions first: Android hides trailing items behind ⋮.
-            buttonItems: [
-              ContextMenuButtonItem(
-                label: l10n.highlight,
-                onPressed: () {
-                  state.hideToolbar();
-                  unawaited(_highlight(context, ref, selection));
-                },
-              ),
-              ContextMenuButtonItem(
-                label: l10n.addNote,
-                onPressed: () {
-                  state.hideToolbar();
-                  unawaited(_highlight(context, ref, selection, note: true));
-                },
-              ),
-              ...speedReadSelectionItems(
-                context,
-                enabled: speedReading,
-                title: title,
-                selected: selection.textInside(state.textEditingValue.text),
-                hideToolbar: state.hideToolbar,
-              ),
-              ...state.contextMenuButtonItems,
-            ],
-          );
-        },
+        ],
+        selection: selection,
       ),
     );
   }

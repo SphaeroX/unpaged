@@ -9,6 +9,7 @@ import 'package:unpaged/features/progress/domain/reading_position.dart';
 import 'package:unpaged/features/reader/presentation/reader_screen.dart';
 
 import '../../helpers/menu.dart';
+import '../../helpers/selection.dart';
 import '../../helpers/test_app.dart';
 import '../../helpers/test_env.dart';
 
@@ -62,20 +63,15 @@ void main() {
     await settleIo(tester);
   }
 
-  Future<void> select(WidgetTester tester, int start, int end) async {
-    final state = tester.state<EditableTextState>(
-      find.byType(EditableText).first,
-    );
-    state.userUpdateTextEditingValue(
-      state.textEditingValue.copyWith(
-        selection: TextSelection(baseOffset: start, extentOffset: end),
-      ),
-      SelectionChangedCause.longPress,
-    );
-    await tester.pump();
-    state.showToolbar();
-    await tester.pumpAndSettle();
-  }
+  /// Selects from character [start] to [end] of the only text (word by
+  /// word).
+  Future<void> select(WidgetTester tester, int start, int end) => selectWords(
+    tester,
+    'The quick brown fox jumps.',
+    start,
+    toText: 'The quick brown fox jumps.',
+    toIndex: end - 1,
+  );
 
   testWidgets('highlighting a selection stores block id, offsets and quote', (
     tester,
@@ -93,6 +89,31 @@ void main() {
     expect(a.prefix, 'The ');
     expect(a.suffix, ' brown fox jumps.');
     expect(a.engineVersion, ReflowEngine.version);
+    await env.unmount(tester);
+  });
+
+  testWidgets('a selection over two paragraphs highlights both parts', (
+    tester,
+  ) async {
+    await pumpReader(
+      tester,
+      _doc([('p1b0', 'First paragraph ends here.'), ('p1b1', 'Second one.')]),
+    );
+
+    await selectWords(
+      tester,
+      'First paragraph ends here.',
+      16,
+      toText: 'Second one.',
+    );
+    await tester.tap(find.text('Highlight'));
+    await settleIo(tester);
+
+    final saved = await load(tester);
+    expect(
+      {for (final a in saved) a.blockId: a.quote},
+      {'p1b0': 'ends here.', 'p1b1': 'Second'},
+    );
     await env.unmount(tester);
   });
 
@@ -128,17 +149,11 @@ void main() {
     );
     await pumpReader(tester, _doc([('p1b0', 'The quick brown fox jumps.')]));
 
-    final text = tester.widget<EditableText>(find.byType(EditableText).first);
     final spans = <TextSpan>[];
-    text.controller
-        .buildTextSpan(
-          context: tester.element(find.byType(EditableText).first),
-          withComposing: false,
-        )
-        .visitChildren((s) {
-          if (s is TextSpan) spans.add(s);
-          return true;
-        });
+    richSpanOf(tester, 'The quick brown fox jumps.').visitChildren((s) {
+      if (s is TextSpan) spans.add(s);
+      return true;
+    });
     final highlighted = spans.where((s) => s.style?.backgroundColor != null);
     expect(highlighted.map((s) => s.text), ['quick']);
     await env.unmount(tester);
@@ -221,15 +236,7 @@ void main() {
     );
     await pumpReader(tester, _doc([('p1b0', 'The quick brown fox jumps.')]));
 
-    final state = tester.state<EditableTextState>(
-      find.byType(EditableText).first,
-    );
-    state.userUpdateTextEditingValue(
-      state.textEditingValue.copyWith(
-        selection: const TextSelection.collapsed(offset: 6),
-      ),
-      SelectionChangedCause.tap,
-    );
+    await tester.tapAt(charPosition(tester, 'The quick brown fox jumps.', 6));
     await tester.pumpAndSettle();
 
     expect(find.text('Save'), findsOneWidget);

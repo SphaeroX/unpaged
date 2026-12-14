@@ -43,7 +43,7 @@ void main() {
         ],
       ),
     );
-    await tester.tap(find.text('Open PDF'));
+    await tester.tap(find.text('Open file'));
     await tester.pumpAndSettle(const Duration(seconds: 2));
 
     expect(find.text('This PDF could not be opened.'), findsNothing);

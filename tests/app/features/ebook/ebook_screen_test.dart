@@ -22,17 +22,12 @@ import 'package:unpaged/features/search/presentation/search_hit_bar.dart';
 
 import '../../helpers/ebook_files.dart';
 import '../../helpers/menu.dart';
+import '../../helpers/selection.dart';
 import '../../helpers/test_app.dart';
 import '../../helpers/test_env.dart';
 
-/// The text span shown by the selectable text containing [text].
-TextSpan _spanOf(WidgetTester tester, String text) => tester
-    .widget<SelectableText>(
-      find.byWidgetPredicate(
-        (w) => w is SelectableText && w.textSpan!.toPlainText() == text,
-      ),
-    )
-    .textSpan!;
+/// The text span shown by the text containing [text].
+TextSpan _spanOf(WidgetTester tester, String text) => richSpanOf(tester, text);
 
 /// Taps the link [label] inside the block showing [whole].
 void _tapLink(WidgetTester tester, String whole, String label) {
@@ -244,19 +239,7 @@ void main() {
     await tester.runAsync(addBook);
     await pumpScreen(tester);
 
-    final field = find.byWidgetPredicate(
-      (w) => w is EditableText && w.controller.text == 'First point',
-    );
-    final state = tester.state<EditableTextState>(field);
-    state.userUpdateTextEditingValue(
-      state.textEditingValue.copyWith(
-        selection: const TextSelection(baseOffset: 6, extentOffset: 11),
-      ),
-      SelectionChangedCause.longPress,
-    );
-    await tester.pump();
-    state.showToolbar();
-    await tester.pumpAndSettle();
+    await selectWords(tester, 'First point', 6);
     await tester.tap(find.text('Highlight'));
     await settleIo(tester);
 
@@ -276,6 +259,36 @@ void main() {
       return true;
     });
     expect(background, isNotNull);
+    await env.unmount(tester);
+  });
+
+  testWidgets('a selection over several paragraphs highlights each part', (
+    tester,
+  ) async {
+    await tester.runAsync(addBook);
+    await pumpScreen(tester);
+
+    await selectWords(
+      tester,
+      'Chapter One',
+      8,
+      toText: 'First point',
+      toIndex: 1,
+    );
+    await tester.tap(find.text('Highlight'));
+    await settleIo(tester);
+
+    final saved = (await tester.runAsync(
+      () => AnnotationRepository(env.db).list('abc', ReadingView.ebook),
+    ))!;
+    expect(
+      {for (final a in saved) a.blockId: a.quote},
+      {
+        'e0': 'One',
+        'e1': 'Opening with bold words and a jump and the web.',
+        'e2': 'First',
+      },
+    );
     await env.unmount(tester);
   });
 

@@ -1,7 +1,8 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show LinearProgressIndicator;
+import 'package:material_ui/material_ui.dart'
+    show LinearProgressIndicator, ListView, Scrollable, TextField;
 import 'package:mocktail/mocktail.dart';
 import 'package:unpaged/core/database/app_database.dart';
 import 'package:unpaged/core/pdf/pdf_adapter.dart';
@@ -58,7 +59,12 @@ void main() {
     await tester.pumpWidget(buildTestApp(overrides: overrides()));
     await settleIo(tester);
 
-    expect(find.text('No books yet. Open a PDF to start.'), findsOneWidget);
+    expect(
+      find.text(
+        'Nothing here yet. Open a PDF, eBook or Markdown file to start.',
+      ),
+      findsOneWidget,
+    );
 
     await env.unmount(tester);
   });
@@ -69,6 +75,99 @@ void main() {
 
     expect(find.byTooltip('Unpaged on GitHub'), findsOneWidget);
 
+    await env.unmount(tester);
+  });
+
+  testWidgets('the button opens any file, not just PDFs', (tester) async {
+    await tester.pumpWidget(buildTestApp(overrides: overrides()));
+    await settleIo(tester);
+
+    expect(find.text('Open file'), findsOneWidget);
+    await env.unmount(tester);
+  });
+
+  Future<void> addBookAt(String id, String title, DateTime importedAt) => env.db
+      .into(env.db.books)
+      .insert(
+        BooksCompanion.insert(
+          id: id,
+          title: title,
+          pageCount: 1,
+          importedAt: importedAt,
+        ),
+      );
+
+  /// Eleven books from yesterday and one from January 2020.
+  Future<void> addLongLibrary(WidgetTester tester) => tester.runAsync(() async {
+    final yesterday = DateTime.now().subtract(const Duration(days: 1));
+    for (var i = 0; i < 11; i++) {
+      await addBookAt('n$i', 'New $i', yesterday);
+    }
+    await addBookAt('old', 'Old Paper', DateTime(2020, 1, 15));
+  });
+
+  testWidgets('books are grouped; older months are folded away', (
+    tester,
+  ) async {
+    await addLongLibrary(tester);
+    await tester.pumpWidget(buildTestApp(overrides: overrides()));
+    await settleIo(tester);
+
+    expect(find.text('This week'), findsOneWidget);
+    final list = find
+        .descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      find.text('January 2020'),
+      200,
+      scrollable: list,
+    );
+    expect(find.text('Old Paper'), findsNothing);
+
+    await tester.ensureVisible(find.text('January 2020'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('January 2020'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Old Paper'),
+      200,
+      scrollable: list,
+    );
+    expect(find.text('Old Paper'), findsOneWidget);
+    await env.unmount(tester);
+  });
+
+  testWidgets('the search finds books in folded months', (tester) async {
+    await addLongLibrary(tester);
+    await tester.pumpWidget(buildTestApp(overrides: overrides()));
+    await settleIo(tester);
+
+    await tester.enterText(find.byType(TextField), 'old');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Old Paper'), findsOneWidget);
+    expect(find.text('New 1'), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'nothing like this');
+    await tester.pumpAndSettle();
+    expect(find.text('No matching books.'), findsOneWidget);
+    await env.unmount(tester);
+  });
+
+  testWidgets('section names are in German', (tester) async {
+    await tester.runAsync(
+      () => addBookAt('old', 'Old Paper', DateTime(2020, 3, 15)),
+    );
+    await tester.pumpWidget(
+      buildTestApp(overrides: overrides(), locale: const Locale('de')),
+    );
+    await settleIo(tester);
+
+    expect(find.text('März 2020'), findsOneWidget);
+    expect(find.text('Datei öffnen'), findsOneWidget);
     await env.unmount(tester);
   });
 

@@ -53,7 +53,7 @@ void main() {
         .thenAnswer((_) async => const PdfInfo(pageCount: 3));
 
     await tester.pumpWidget(buildTestApp(overrides: overrides()));
-    await tester.tap(find.text('Open PDF'));
+    await tester.tap(find.text('Open file'));
     await settleIo(tester);
 
     verify(() => adapter.inspect(stored)).called(greaterThanOrEqualTo(1));
@@ -68,11 +68,11 @@ void main() {
     when(() => picker.pickPdf()).thenAnswer((_) async => null);
 
     await tester.pumpWidget(buildTestApp(overrides: overrides()));
-    await tester.tap(find.text('Open PDF'));
+    await tester.tap(find.text('Open file'));
     await settleIo(tester);
 
     verifyNever(() => adapter.inspect(any()));
-    expect(find.text('Open PDF'), findsOneWidget);
+    expect(find.text('Open file'), findsOneWidget);
 
     await env.unmount(tester);
   });
@@ -86,7 +86,7 @@ void main() {
     await tester.pumpWidget(
       buildTestApp(overrides: overrides(), locale: const Locale('de')),
     );
-    await tester.tap(find.text('PDF öffnen'));
+    await tester.tap(find.text('Datei öffnen'));
     await settleIo(tester);
 
     expect(

@@ -85,6 +85,29 @@ void main() {
       );
     });
 
+    test('the pause scale stretches or shrinks only the extra time', () {
+      expect(
+        rsvpDelay('Haus.', wpm: 300, pauseScale: 0.5),
+        const Duration(milliseconds: 300),
+      );
+      expect(
+        rsvpDelay('Haus.', wpm: 300, pauseScale: 1.5),
+        const Duration(milliseconds: 500),
+      );
+      expect(
+        rsvpDelay('Ende', wpm: 300, paragraphEnd: true, pauseScale: 0.5),
+        const Duration(milliseconds: 400),
+      );
+      expect(
+        rsvpDelay('Haus', wpm: 300, pauseScale: 1.5),
+        const Duration(milliseconds: 200),
+      );
+      expect(
+        rsvpGroupDelay(['es', 'war.'], wpm: 300, pauseScale: 1.5),
+        const Duration(milliseconds: 1000),
+      );
+    });
+
     test('long words stay a little longer', () {
       expect(
         rsvpDelay('Bibliothekar', wpm: 300),
@@ -109,6 +132,12 @@ void main() {
 
     test('may come at the end of a paragraph without a full stop', () {
       expect(rsvpFocusBreakDue(due, 'Kapitel', paragraphEnd: true), isTrue);
+    });
+
+    test('can come at another interval', () {
+      const every = Duration(minutes: 2);
+      expect(rsvpFocusBreakDue(due, 'Haus.', every: every), isFalse);
+      expect(rsvpFocusBreakDue(every, 'Haus.', every: every), isTrue);
     });
 
     test('are short', () {

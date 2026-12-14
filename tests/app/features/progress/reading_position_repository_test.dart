@@ -74,6 +74,29 @@ void main() {
     expect(await repo.watchProgress().first, {'a': 0.25, 'b': 0.75});
   });
 
+  test('watchLastRead maps each book to when it was read last', () async {
+    now = DateTime.utc(2026, 3);
+    await repo.save(
+      'a',
+      const ReadingPosition(view: ReadingView.original, page: 1, progress: 0),
+    );
+    now = DateTime.utc(2026, 5);
+    await repo.save(
+      'a',
+      const ReadingPosition(view: ReadingView.ebook, page: 1, progress: 0),
+    );
+    now = DateTime.utc(2026, 4);
+    await repo.save(
+      'b',
+      const ReadingPosition(view: ReadingView.ebook, page: 1, progress: 0),
+    );
+
+    final last = await repo.watchLastRead().first;
+    expect(last.keys, unorderedEquals(['a', 'b']));
+    expect(last['a']!.toUtc(), DateTime.utc(2026, 5));
+    expect(last['b']!.toUtc(), DateTime.utc(2026, 4));
+  });
+
   test('deleting a book removes its positions', () async {
     await repo.save(
       'a',

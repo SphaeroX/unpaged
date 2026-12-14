@@ -78,19 +78,38 @@ int orpIndex(String word) {
 
 /// How long [word] stays on screen at [wpm] words per minute: longer at
 /// the end of a paragraph, sentence or clause and for long words.
-Duration rsvpDelay(String word, {required int wpm, bool paragraphEnd = false}) {
-  final factor = _pauseFactor(word, paragraphEnd: paragraphEnd);
+/// [pauseScale] stretches (above 1) or shrinks (below 1) that extra time.
+Duration rsvpDelay(
+  String word, {
+  required int wpm,
+  bool paragraphEnd = false,
+  double pauseScale = 1,
+}) {
+  final factor = _pauseFactor(
+    word,
+    paragraphEnd: paragraphEnd,
+    scale: pauseScale,
+  );
   return Duration(
     milliseconds: (60000 / wpm * _lengthFactor(word) * factor).round(),
   );
 }
 
-/// Longer after the end of a paragraph, sentence or clause.
-double _pauseFactor(String word, {required bool paragraphEnd}) {
-  if (paragraphEnd) return 3;
-  if (_sentenceEnd.hasMatch(word)) return 2;
-  if (_clauseEnd.hasMatch(word)) return 1.5;
-  return 1;
+/// Longer after the end of a paragraph, sentence or clause; [scale]
+/// multiplies the time added there.
+double _pauseFactor(
+  String word, {
+  required bool paragraphEnd,
+  double scale = 1,
+}) {
+  final base = paragraphEnd
+      ? 3.0
+      : _sentenceEnd.hasMatch(word)
+      ? 2.0
+      : _clauseEnd.hasMatch(word)
+      ? 1.5
+      : 1.0;
+  return 1 + (base - 1) * scale;
 }
 
 /// Longer for long words.
@@ -177,11 +196,12 @@ Duration rsvpGroupDelay(
   List<String> words, {
   required int wpm,
   bool paragraphEnd = false,
+  double pauseScale = 1,
 }) {
   final beats = words.fold<double>(0, (sum, w) => sum + _lengthFactor(w));
   final pause = words.isEmpty
       ? 1.0
-      : _pauseFactor(words.last, paragraphEnd: paragraphEnd);
+      : _pauseFactor(words.last, paragraphEnd: paragraphEnd, scale: pauseScale);
   return Duration(milliseconds: (60000 / wpm * beats * pause).round());
 }
 
@@ -215,22 +235,24 @@ int rsvpAnchorIndex(String text, {double groupRatio = rsvpGroupAnchorRatio}) {
   return 0;
 }
 
-/// Reading time after which a focus break is due.
+/// Reading time after which a focus break is due, unless set otherwise.
 const rsvpFocusBreakEvery = Duration(minutes: 1);
 
-/// How long a focus break lasts.
+/// How long a focus break lasts, unless set otherwise.
 const rsvpFocusBreakLength = Duration(milliseconds: 2500);
 
+/// How long before the end of a focus break the phone vibrates, if set.
+const rsvpBreakVibrationLead = Duration(milliseconds: 500);
+
 /// Whether a focus break comes after [word], [read] after the last one:
-/// once a minute has passed, at the next end of a sentence or paragraph,
+/// once [every] has passed, at the next end of a sentence or paragraph,
 /// so no sentence is cut.
 bool rsvpFocusBreakDue(
   Duration read,
   String word, {
   bool paragraphEnd = false,
-}) =>
-    read >= rsvpFocusBreakEvery &&
-    (paragraphEnd || _sentenceEnd.hasMatch(word));
+  Duration every = rsvpFocusBreakEvery,
+}) => read >= every && (paragraphEnd || _sentenceEnd.hasMatch(word));
 
 /// Index of the first word of the sentence that [index] belongs to, at
 /// most 40 words back; shown again during a focus break.

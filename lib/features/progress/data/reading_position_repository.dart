@@ -50,6 +50,19 @@ class ReadingPositionRepository {
           .watch()
           .map((rows) => {for (final r in rows) r.bookId: r.progress});
 
+  /// Book id → when any of its views was read last.
+  Stream<Map<String, DateTime>> watchLastRead() =>
+      db.select(db.readingPositions).watch().map((rows) {
+        final last = <String, DateTime>{};
+        for (final r in rows) {
+          final seen = last[r.bookId];
+          if (seen == null || r.updatedAt.isAfter(seen)) {
+            last[r.bookId] = r.updatedAt;
+          }
+        }
+        return last;
+      });
+
   Future<void> deleteBook(String bookId) => (db.delete(
     db.readingPositions,
   )..where((p) => p.bookId.equals(bookId))).go();
@@ -64,6 +77,10 @@ class ReadingPositionRepository {
 
 final readingPositionRepositoryProvider = Provider<ReadingPositionRepository>(
   (ref) => ReadingPositionRepository(ref.watch(databaseProvider)),
+);
+
+final lastReadProvider = StreamProvider<Map<String, DateTime>>(
+  (ref) => ref.watch(readingPositionRepositoryProvider).watchLastRead(),
 );
 
 final readingProgressProvider = StreamProvider<Map<String, double>>(

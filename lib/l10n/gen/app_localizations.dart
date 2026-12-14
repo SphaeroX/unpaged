@@ -104,11 +104,11 @@ abstract class AppLocalizations {
   /// **'Unpaged'**
   String get appTitle;
 
-  /// Button that opens the system file picker for a PDF
+  /// Button that opens the system file picker for a PDF, eBook or Markdown file
   ///
   /// In en, this message translates to:
-  /// **'Open PDF'**
-  String get openPdf;
+  /// **'Open file'**
+  String get openFile;
 
   /// Shown when a PDF file is unreadable or damaged
   ///
@@ -119,7 +119,7 @@ abstract class AppLocalizations {
   /// No description provided for @libraryEmpty.
   ///
   /// In en, this message translates to:
-  /// **'No books yet. Open a PDF to start.'**
+  /// **'Nothing here yet. Open a PDF, eBook or Markdown file to start.'**
   String get libraryEmpty;
 
   /// No description provided for @pageCount.
@@ -757,6 +757,180 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You missed the right edge more often, so the anchor moves a little to the right.'**
   String get spanAnchorMovedRight;
+
+  /// settings
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settings;
+
+  /// readingView
+  ///
+  /// In en, this message translates to:
+  /// **'Reading view'**
+  String get readingView;
+
+  /// speedReadingSection
+  ///
+  /// In en, this message translates to:
+  /// **'Speed reading (experimental)'**
+  String get speedReadingSection;
+
+  /// readingSpeed
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get readingSpeed;
+
+  /// msPerWord
+  ///
+  /// In en, this message translates to:
+  /// **'{ms} ms per word'**
+  String msPerWord(int ms);
+
+  /// focusBreaksHint
+  ///
+  /// In en, this message translates to:
+  /// **'A short pause at the end of a sentence that shows it once more.'**
+  String get focusBreaksHint;
+
+  /// focusBreakEvery
+  ///
+  /// In en, this message translates to:
+  /// **'Break every'**
+  String get focusBreakEvery;
+
+  /// breaksMoreOften
+  ///
+  /// In en, this message translates to:
+  /// **'Breaks more often'**
+  String get breaksMoreOften;
+
+  /// breaksLessOften
+  ///
+  /// In en, this message translates to:
+  /// **'Breaks less often'**
+  String get breaksLessOften;
+
+  /// focusBreakLength
+  ///
+  /// In en, this message translates to:
+  /// **'Break length'**
+  String get focusBreakLength;
+
+  /// shorterBreaks
+  ///
+  /// In en, this message translates to:
+  /// **'Shorter breaks'**
+  String get shorterBreaks;
+
+  /// longerBreaks
+  ///
+  /// In en, this message translates to:
+  /// **'Longer breaks'**
+  String get longerBreaks;
+
+  /// durationSeconds
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds} s'**
+  String durationSeconds(double seconds);
+
+  /// durationMinutes
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String durationMinutes(int minutes);
+
+  /// durationMinutesSeconds
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min {seconds} s'**
+  String durationMinutesSeconds(int minutes, int seconds);
+
+  /// punctuationPause
+  ///
+  /// In en, this message translates to:
+  /// **'Pauses at punctuation'**
+  String get punctuationPause;
+
+  /// punctuationPauseHint
+  ///
+  /// In en, this message translates to:
+  /// **'How much longer words stay at commas and at the end of a sentence or paragraph.'**
+  String get punctuationPauseHint;
+
+  /// pauseShort
+  ///
+  /// In en, this message translates to:
+  /// **'Short'**
+  String get pauseShort;
+
+  /// pauseNormal
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get pauseNormal;
+
+  /// pauseLong
+  ///
+  /// In en, this message translates to:
+  /// **'Long'**
+  String get pauseLong;
+
+  /// wordGroupsHint
+  ///
+  /// In en, this message translates to:
+  /// **'Several short words at once, as many as fit your visual span.'**
+  String get wordGroupsHint;
+
+  /// measureVisualSpanAgain
+  ///
+  /// In en, this message translates to:
+  /// **'Measure visual span again'**
+  String get measureVisualSpanAgain;
+
+  /// Setting: vibrate shortly before a speed reading focus break ends
+  ///
+  /// In en, this message translates to:
+  /// **'Vibrate when a break ends'**
+  String get breakVibration;
+
+  /// No description provided for @breakVibrationHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Look away from the screen during the break; a short vibration tells you when reading goes on.'**
+  String get breakVibrationHint;
+
+  /// Text selection action for a single word: speed read from it to the end
+  ///
+  /// In en, this message translates to:
+  /// **'Speed read from here'**
+  String get speedReadFromWord;
+
+  /// Start screen: thisWeek
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get thisWeek;
+
+  /// Start screen: searchLibrary
+  ///
+  /// In en, this message translates to:
+  /// **'Search title or author'**
+  String get searchLibrary;
+
+  /// Start screen: clearSearch
+  ///
+  /// In en, this message translates to:
+  /// **'Clear search'**
+  String get clearSearch;
+
+  /// Start screen: libraryNoMatches
+  ///
+  /// In en, this message translates to:
+  /// **'No matching books.'**
+  String get libraryNoMatches;
 }
 
 class _AppLocalizationsDelegate
