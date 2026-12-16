@@ -475,13 +475,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get breakVibration => 'Am Pausenende vibrieren';
 
   @override
-  String get cinemaMode => 'Kino-Modus';
-
-  @override
-  String get cinemaModeHint =>
-      'Dunkelt den Bildschirm über und unter dem Wort ab, damit nur die Lesezeile im Blick ist.';
-
-  @override
   String get breakVibrationHint =>
       'In der Pause vom Bildschirm wegschauen; eine kurze Vibration sagt, wann es weitergeht.';
 

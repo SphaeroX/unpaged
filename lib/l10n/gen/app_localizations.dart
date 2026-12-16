@@ -896,18 +896,6 @@ abstract class AppLocalizations {
   /// **'Vibrate when a break ends'**
   String get breakVibration;
 
-  /// Setting: speed reading dims the screen above and below the word
-  ///
-  /// In en, this message translates to:
-  /// **'Cinema mode'**
-  String get cinemaMode;
-
-  /// cinemaModeHint
-  ///
-  /// In en, this message translates to:
-  /// **'Dims the screen above and below the word, so only the reading line stands out.'**
-  String get cinemaModeHint;
-
   /// No description provided for @breakVibrationHint.
   ///
   /// In en, this message translates to:

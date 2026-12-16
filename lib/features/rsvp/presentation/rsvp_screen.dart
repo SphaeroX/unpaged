@@ -52,10 +52,6 @@ class RsvpScreen extends ConsumerStatefulWidget {
     ),
   );
 
-  /// The dimmed parts above and below the word in cinema mode.
-  static const dimAboveKey = Key('rsvp-dim-above');
-  static const dimBelowKey = Key('rsvp-dim-below');
-
   final String title;
   final List<String> words;
 
@@ -336,9 +332,9 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTap: _toggle,
-                      child: _onBreak
-                          ? Center(
-                              child: _FocusBreakView(
+                      child: Center(
+                        child: _onBreak
+                            ? _FocusBreakView(
                                 sentence: words
                                     .sublist(
                                       rsvpSentenceStart(words, end - 1),
@@ -346,16 +342,13 @@ class _RsvpScreenState extends ConsumerState<RsvpScreen> {
                                     )
                                     .join(' '),
                                 fontFamily: reader.font.family,
-                              ),
-                            )
-                          : _CinemaFrame(
-                              dimmed: experimental.cinemaMode,
-                              child: RsvpWordView(
+                              )
+                            : RsvpWordView(
                                 word: words.sublist(_index, end).join(' '),
                                 style: wordStyle,
                                 groupRatio: experimental.groupAnchorRatio,
                               ),
-                            ),
+                      ),
                     ),
                   ),
                   _Controls(
@@ -549,43 +542,6 @@ class RsvpWordView extends StatelessWidget {
         const SizedBox(height: 8),
         guide,
         Divider(height: 1, color: scheme.outlineVariant),
-      ],
-    );
-  }
-}
-
-/// Centres [child] and, if [dimmed], darkens the space above and below it
-/// (cinema mode), so that only the reading line stands out.
-class _CinemaFrame extends StatelessWidget {
-  const new({required this.dimmed, required this.child});
-
-  final bool dimmed;
-  final Widget child;
-
-  /// How dark the dimmed parts are.
-  static const _dim = 0.3;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!dimmed) return Center(child: child);
-    final shade = Theme.of(context).colorScheme.scrim.withValues(alpha: _dim);
-    return Column(
-      children: [
-        Expanded(
-          child: ColoredBox(
-            key: RsvpScreen.dimAboveKey,
-            color: shade,
-            child: const SizedBox.expand(),
-          ),
-        ),
-        child,
-        Expanded(
-          child: ColoredBox(
-            key: RsvpScreen.dimBelowKey,
-            color: shade,
-            child: const SizedBox.expand(),
-          ),
-        ),
       ],
     );
   }

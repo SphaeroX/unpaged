@@ -128,16 +128,6 @@ void main() {
     await env.unmount(tester);
   });
 
-  testWidgets('cinema mode can be switched off', (tester) async {
-    await speedReadingOn(tester);
-    await pumpSettings(tester);
-
-    await tapVisible(tester, find.text('Cinema mode'));
-
-    expect((await savedExperimental(tester))?.cinemaMode, isFalse);
-    await env.unmount(tester);
-  });
-
   testWidgets('without focus breaks their timing is hidden', (tester) async {
     await speedReadingOn(tester);
     await pumpSettings(tester);

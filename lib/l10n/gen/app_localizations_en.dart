@@ -472,13 +472,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get breakVibration => 'Vibrate when a break ends';
 
   @override
-  String get cinemaMode => 'Cinema mode';
-
-  @override
-  String get cinemaModeHint =>
-      'Dims the screen above and below the word, so only the reading line stands out.';
-
-  @override
   String get breakVibrationHint =>
       'Look away from the screen during the break; a short vibration tells you when reading goes on.';
 

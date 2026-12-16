@@ -30,7 +30,6 @@ class ExperimentalSettings {
     this.focusBreakLength = rsvpFocusBreakLength,
     this.punctuationPause = PunctuationPause.normal,
     this.breakVibration = false,
-    this.cinemaMode = true,
   });
 
   /// Unknown or broken values fall back to [defaults].
@@ -57,7 +56,6 @@ class ExperimentalSettings {
           .where((p) => p.name == map['punctuationPause'])
           .firstOrNull,
       breakVibration: bool.tryParse(map['breakVibration'] ?? ''),
-      cinemaMode: bool.tryParse(map['cinemaMode'] ?? ''),
     );
   }
 
@@ -114,10 +112,6 @@ class ExperimentalSettings {
   /// may rest away from the screen.
   final bool breakVibration;
 
-  /// Speed reading dims the screen above and below the word, so that only
-  /// the reading line stands out.
-  final bool cinemaMode;
-
   /// Whether speed reading shows word groups: switched on and measured.
   bool get useWordGroups => wordGroups && visualSpan != null;
 
@@ -133,7 +127,6 @@ class ExperimentalSettings {
     Duration? focusBreakLength,
     PunctuationPause? punctuationPause,
     bool? breakVibration,
-    bool? cinemaMode,
   }) => ExperimentalSettings(
     speedReading: speedReading ?? this.speedReading,
     focusBreaks: focusBreaks ?? this.focusBreaks,
@@ -159,7 +152,6 @@ class ExperimentalSettings {
     ),
     punctuationPause: punctuationPause ?? this.punctuationPause,
     breakVibration: breakVibration ?? this.breakVibration,
-    cinemaMode: cinemaMode ?? this.cinemaMode,
   );
 
   static Duration _clamp(Duration d, Duration min, Duration max) =>
@@ -190,7 +182,6 @@ class ExperimentalSettings {
     'breakLength': '${focusBreakLength.inMilliseconds}',
     'punctuationPause': punctuationPause.name,
     'breakVibration': '$breakVibration',
-    'cinemaMode': '$cinemaMode',
   };
 
   @override
@@ -206,8 +197,7 @@ class ExperimentalSettings {
       other.focusBreakEvery == focusBreakEvery &&
       other.focusBreakLength == focusBreakLength &&
       other.punctuationPause == punctuationPause &&
-      other.breakVibration == breakVibration &&
-      other.cinemaMode == cinemaMode;
+      other.breakVibration == breakVibration;
 
   @override
   int get hashCode => Object.hash(
@@ -222,6 +212,5 @@ class ExperimentalSettings {
     focusBreakLength,
     punctuationPause,
     breakVibration,
-    cinemaMode,
   );
 }
