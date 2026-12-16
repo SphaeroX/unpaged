@@ -351,6 +351,46 @@ void main() {
     await env.unmount(tester);
   });
 
+  testWidgets('cinema mode dims the screen above and below the word', (
+    tester,
+  ) async {
+    await pumpRsvp(tester, ['Fenster', 'auf.']);
+
+    final above = find.byKey(RsvpScreen.dimAboveKey);
+    final below = find.byKey(RsvpScreen.dimBelowKey);
+    expect(above, findsOneWidget);
+    expect(below, findsOneWidget);
+    final word = tester.getRect(find.byKey(RsvpWordView.anchorKey));
+    expect(tester.getRect(above).bottom, lessThanOrEqualTo(word.top));
+    expect(tester.getRect(below).top, greaterThanOrEqualTo(word.bottom));
+    expect(tester.getRect(above).height, greaterThan(50));
+    expect(tester.getRect(below).height, greaterThan(50));
+    // The controls below stay as they are.
+    expect(
+      tester.getRect(below).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byTooltip('Play')).top),
+    );
+    await env.unmount(tester);
+  });
+
+  testWidgets('without cinema mode nothing is dimmed', (tester) async {
+    await tester.runAsync(
+      () => ExperimentalSettingsRepository(env.db).save(
+        const ExperimentalSettings(
+          speedReading: true,
+          wordsPerMinute: 300,
+          cinemaMode: false,
+        ),
+      ),
+    );
+    await pumpRsvp(tester, ['Fenster', 'auf.']);
+
+    expect(find.byKey(RsvpScreen.dimAboveKey), findsNothing);
+    expect(find.byKey(RsvpScreen.dimBelowKey), findsNothing);
+    expect(textOf(tester, RsvpWordView.anchorKey), 'n');
+    await env.unmount(tester);
+  });
+
   testWidgets('if set, the phone vibrates shortly before a break ends', (
     tester,
   ) async {

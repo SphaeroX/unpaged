@@ -133,6 +133,8 @@
   "wordGroupsHint": "Mehrere kurze Wörter auf einmal, so viele wie in deine Blickspanne passen.",
   "measureVisualSpanAgain": "Blickspanne erneut messen",
   "breakVibration": "Am Pausenende vibrieren",
+  "cinemaMode": "Kino-Modus",
+  "cinemaModeHint": "Dunkelt den Bildschirm über und unter dem Wort ab, damit nur die Lesezeile im Blick ist.",
   "breakVibrationHint": "In der Pause vom Bildschirm wegschauen; eine kurze Vibration sagt, wann es weitergeht.",
   "speedReadFromWord": "Ab hier schnelllesen",
   "thisWeek": "Diese Woche",

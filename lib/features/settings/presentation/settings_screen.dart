@@ -107,6 +107,13 @@ class SettingsScreen extends ConsumerWidget {
                 const SizedBox(height: 8),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
+                  title: Text(l10n.cinemaMode),
+                  subtitle: Text(l10n.cinemaModeHint),
+                  value: s.cinemaMode,
+                  onChanged: (on) => change((x) => x.copyWith(cinemaMode: on)),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
                   title: Text(l10n.focusBreaks),
                   subtitle: Text(l10n.focusBreaksHint),
                   value: s.focusBreaks,

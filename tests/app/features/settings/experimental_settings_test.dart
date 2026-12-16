@@ -158,6 +158,14 @@ void main() {
       expect(on, isNot(ExperimentalSettings.defaults));
     });
 
+    test('cinema mode is on by default and kept', () {
+      expect(ExperimentalSettings.defaults.cinemaMode, isTrue);
+      final off = ExperimentalSettings.defaults.copyWith(cinemaMode: false);
+      expect(ExperimentalSettings.fromMap(off.toMap()), off);
+      expect(off, isNot(ExperimentalSettings.defaults));
+      expect(off.hashCode, isNot(ExperimentalSettings.defaults.hashCode));
+    });
+
     test('pauses at punctuation scale the extra time', () {
       expect(PunctuationPause.short.scale, 0.5);
       expect(PunctuationPause.normal.scale, 1);
