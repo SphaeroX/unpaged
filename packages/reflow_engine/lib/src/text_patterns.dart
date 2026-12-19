@@ -1,7 +1,8 @@
 /// Text-level patterns shared by block classification and region detection.
 library;
 
-const _captionWord = r'^(figure|fig\.|table|tab\.|abbildung|abb\.|tabelle)\s*';
+const _captionWord =
+    r'^(figure|fig\.|table|tab\.|abbildung|abb\.|bild|tabelle)\s*';
 
 /// "Fig. 1.3", "Table 2": caption word and arabic number.
 final _numberedCaption = RegExp(
@@ -29,7 +30,7 @@ final _romanCaption = RegExp(
 final _tableCaption = RegExp(r'^(table|tab\.|tabelle)', caseSensitive: false);
 
 final _listMarker = RegExp(
-  r'^([•◦▪▸‣·*–-]|\(?\d{1,2}[.)]|\(?[a-z][.)]|\(?[ivx]{1,4}[.)])\s',
+  r'^([•◦▪■▸‣➢❖✓·*–-]|\(?\d{1,2}[.)]|\(?[a-z][.)]|\(?[ivx]{1,4}[.)])\s',
 );
 
 final _numberedHeading = RegExp(r'^(\d+(?:\.\d+)*)\.?\s+[A-Z]');
@@ -58,7 +59,26 @@ final _mathChar = RegExp(
   'αβγδεζηθικλμνξπρστυφχψωΓΔΘΛΞΠΣΦΨΩ]',
 );
 
+/// Dots that lead to a page number in a table of contents or a list of
+/// figures: "Results ........ 12", "Results . . . . 12".
+final _dotLeader = RegExp(r'\.{4,}|(?:\. ){3,}');
+final _dotLeaderEnd = RegExp(r'(?:\.{4,}|(?:\. ?){3,})\s*[\divxlc]+\s*$');
+
+/// Whether [text] has a dot leader, as entries of directories do.
+bool hasDotLeader(String text) => _dotLeader.hasMatch(text);
+
+/// Whether [text] ends a directory entry: dot leader and page number.
+bool endsDirectoryEntry(String text) => _dotLeaderEnd.hasMatch(text);
+
+/// Whether lines with these texts make up a directory page (table of
+/// contents, list of figures or tables): three entries or more. Its
+/// entries name figures and tables but caption none.
+bool isDirectoryPage(Iterable<String> texts) =>
+    texts.where(endsDirectoryEntry).length >= 3;
+
 bool isCaption(String text) {
+  // "Bild 1: … ...... 15" lists a figure, it does not caption one.
+  if (hasDotLeader(text)) return false;
   final t = text.trimLeft();
   final numbered = _numberedCaption.matchAsPrefix(t);
   if (numbered != null &&

@@ -46,10 +46,10 @@ LineKind kindOf(String text) {
 
 /// A paragraph under construction.
 class Paragraph extends Draft {
-  new(super.page, TextLine first)
+  new(super.page, TextLine first, {LineKind? kind})
     : lines = [first],
       boxLines = [first],
-      kind = kindOf(first.text);
+      kind = kind ?? kindOf(first.text);
 
   final List<TextLine> lines;
   final LineKind kind;
@@ -110,8 +110,8 @@ List<Draft> buildParagraphs(List<(int, List<FlowItem>)> pages) {
   Paragraph? interrupted;
   var previousPage = -1;
 
-  Paragraph start(int page, TextLine line) {
-    final p = Paragraph(page, line);
+  Paragraph start(int page, TextLine line, LineKind kind) {
+    final p = Paragraph(page, line, kind: kind);
     drafts.add(p);
     return p;
   }
@@ -120,6 +120,10 @@ List<Draft> buildParagraphs(List<(int, List<FlowItem>)> pages) {
     final pitch = _typicalPitch([
       for (final i in items)
         if (i is LineItem) i.line,
+    ]);
+    final directory = isDirectoryPage([
+      for (final i in items)
+        if (i is LineItem) i.line.text,
     ]);
     for (final item in items) {
       switch (item) {
@@ -134,6 +138,8 @@ List<Draft> buildParagraphs(List<(int, List<FlowItem>)> pages) {
           continue;
         case LineItem(:final line):
           var kind = kindOf(line.text);
+          // Entries of a list of figures are not captions.
+          if (directory && kind == LineKind.caption) kind = LineKind.body;
           final pageChanged = previousPage != pageNumber;
           previousPage = pageNumber;
           // "Fig. 2.45. The calculation …" in the middle of a paragraph
@@ -155,7 +161,7 @@ List<Draft> buildParagraphs(List<(int, List<FlowItem>)> pages) {
               interrupted = null;
             } else {
               if (kind != LineKind.caption) interrupted = null;
-              current = start(pageNumber, line);
+              current = start(pageNumber, line, kind);
             }
             continue;
           }
@@ -172,7 +178,10 @@ List<Draft> buildParagraphs(List<(int, List<FlowItem>)> pages) {
               current.kind == LineKind.sectionHeading) {
             startsNew = true;
           } else if (jumped) {
-            startsNew = !_continuesAfterJump(prev, line);
+            startsNew =
+                !_continuesAfterJump(prev, line) ||
+                (current.kind == LineKind.listItem &&
+                    !_continuesListAfterJump(current, line));
           } else if (current.kind == LineKind.listItem) {
             startsNew = _startsNewListLine(current, line, pitch);
           } else {
@@ -198,7 +207,7 @@ List<Draft> buildParagraphs(List<(int, List<FlowItem>)> pages) {
             continue;
           }
           if (kind != LineKind.caption) interrupted = null;
-          current = start(pageNumber, line);
+          current = start(pageNumber, line, kind);
       }
     }
   }
@@ -235,6 +244,20 @@ bool _continuesAfterJump(TextLine prev, TextLine line) =>
     prev.text.trim().isNotEmpty &&
     !_endsSentence(prev);
 
+/// After a column or page break, a list item goes on only in a line that
+/// is not left of its marker (its own hanging indent, or the next column),
+/// or whose text visibly continues: list items rarely end with a period,
+/// so an unfinished sentence alone proves nothing.
+bool _continuesListAfterJump(Paragraph item, TextLine line) {
+  if (line.box.left >= item.lines.first.box.left - 0.5 * line.fontSize) {
+    return true;
+  }
+  final prev = item.lines.last.text.trimRight();
+  final next = line.text.trimLeft();
+  return RegExp(r'[-,;]$').hasMatch(prev) ||
+      (next.isNotEmpty && _isLower(next[0]));
+}
+
 /// Inside a list item, lines with a hanging indent continue the item.
 bool _startsNewListLine(Paragraph item, TextLine line, double pitch) {
   final first = item.lines.first;
@@ -254,6 +277,9 @@ bool _startsNewParagraph(
   final em = line.fontSize > prev.fontSize ? line.fontSize : prev.fontSize;
 
   if (!_sameFont(prev, line)) return true;
+
+  // A directory entry ends with its page number.
+  if (endsDirectoryEntry(prev.text)) return true;
 
   final gap = line.baseline - prev.baseline;
   if (gap > _expectedPitch(pitch, em) * 1.3) return true;

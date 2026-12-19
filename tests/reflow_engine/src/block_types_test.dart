@@ -149,6 +149,93 @@ void main() {
       ]);
       expect(result[1].$2, endsWith('yields ground truth.'));
     });
+
+    test('a paragraph after a page break does not continue the last item '
+        'of an indented list', () {
+      final blocks = const ReflowEngine()
+          .reflow(
+            DocumentInput(
+              pages: [
+                page(1, [
+                  ...prose(y: 60),
+                  line('• Gießkanne aus verzinktem Blech', x: 20, y: 124),
+                  line('• Frische Kräuter aus dem Garten', x: 20, y: 136),
+                ]),
+                page(2, [
+                  line('Aus diesen Gründen sollte man im Frühjahr wei-'),
+                  line('tere Sorten auf dem Beet pflanzen.', y: 12),
+                  ...prose(y: 36),
+                ]),
+              ],
+            ),
+          )
+          .blocks;
+
+      final texts = [for (final b in blocks) (b.type, b.text)];
+      expect(
+        texts,
+        contains((BlockType.listItem, '• Frische Kräuter aus dem Garten')),
+      );
+      expect(
+        texts,
+        contains((
+          BlockType.paragraph,
+          'Aus diesen Gründen sollte man im Frühjahr weitere '
+              'Sorten auf dem Beet pflanzen.',
+        )),
+      );
+    });
+
+    test('a list item still continues after a page break when its text '
+        'goes on in lower case', () {
+      final blocks = const ReflowEngine()
+          .reflow(
+            DocumentInput(
+              pages: [
+                page(1, [
+                  ...prose(y: 60),
+                  line('• Frische Kräuter aus dem', x: 20, y: 124),
+                ]),
+                page(2, [line('eigenen Garten'), ...prose(y: 24)]),
+              ],
+            ),
+          )
+          .blocks;
+
+      expect(
+        [for (final b in blocks) (b.type, b.text)],
+        contains((
+          BlockType.listItem,
+          '• Frische Kräuter aus dem eigenen Garten',
+        )),
+      );
+    });
+
+    // Word sets bullets in the Symbol or Wingdings font; PDFium reports
+    // those glyphs in the Private Use Area, where no reading font has them.
+    for (final (glyph, shown) in [
+      ('\uF0B7', '•'),
+      ('\uF0A7', '▪'),
+      ('\uF0D8', '➢'),
+      ('\uF0FC', '✓'),
+    ]) {
+      test('a symbol-font bullet U+${glyph.runes.first.toRadixString(16)} '
+          'becomes "$shown" and starts a list item', () {
+        final result = typed([
+          ...prose(y: 60),
+          line('$glyph Spaten mit langem Holzstiel', y: 124),
+          line('$glyph Gießkanne aus verzinktem Blech', y: 136),
+          line('$glyph Frische Kräuter aus dem Garten', y: 148),
+          ...prose(y: 172),
+        ]);
+
+        expect(result.sublist(1, 4), [
+          (BlockType.listItem, '$shown Spaten mit langem Holzstiel'),
+          (BlockType.listItem, '$shown Gießkanne aus verzinktem Blech'),
+          (BlockType.listItem, '$shown Frische Kräuter aus dem Garten'),
+        ]);
+      });
+    }
   });
 
   group('captions', () {
@@ -211,6 +298,65 @@ void main() {
       expect(figure.box.top, lessThanOrEqualTo(140));
       expect(figure.box.bottom, greaterThanOrEqualTo(237));
       expect(figure.box.bottom, lessThanOrEqualTo(260));
+    });
+
+    test('German "Bild 2:" captions get their figure region too', () {
+      final blocks = reflow([
+        ...prose(y: 60),
+        line('Blüte', x: 200, y: 150),
+        line('Wurzel', x: 60, y: 190),
+        line('Bild 2: Aufbau einer Pflanze (4)', y: 260),
+        ...prose(y: 290),
+      ]);
+
+      expect(blocks.map((b) => b.type), [
+        BlockType.paragraph,
+        BlockType.figure,
+        BlockType.caption,
+        BlockType.paragraph,
+      ]);
+    });
+
+    test('a list of figures gets no figure or table regions and keeps '
+        'its entries apart', () {
+      final blocks = reflow([
+        line('Abbildungsverzeichnis', y: 60, size: 16),
+        line('Bild 1: Tomaten im Gewächshaus ...... ........... 15', y: 100),
+        line(
+          'Bild 2: Aufbau einer Pflanze ............................ 17',
+          y: 124,
+        ),
+        line('Bild 3: Querschnitt durch einen frisch angelegten', y: 148),
+        line(
+          'Gemüsegarten ........................................... 20',
+          y: 160,
+        ),
+        line(
+          'Bild 4: Kompost im Herbst .... ...................... 21',
+          y: 184,
+        ),
+        line(
+          'Tabelle 1: Aussaatzeiten für Gemüse ........... ...... 39',
+          y: 220,
+        ),
+        line(
+          'Tabelle 2: Erntemengen pro Beet ............ ............ 50',
+          y: 244,
+        ),
+      ]);
+
+      final types = blocks.map((b) => b.type);
+      expect(types, isNot(contains(BlockType.figure)));
+      expect(types, isNot(contains(BlockType.table)));
+      expect(types, isNot(contains(BlockType.caption)));
+      expect(blocks.map((b) => b.text).skip(1), [
+        startsWith('Bild 1:'),
+        startsWith('Bild 2:'),
+        allOf(startsWith('Bild 3:'), contains('Gemüsegarten')),
+        startsWith('Bild 4:'),
+        startsWith('Tabelle 1:'),
+        startsWith('Tabelle 2:'),
+      ]);
     });
 
     test('an empty area above a figure caption becomes the region', () {

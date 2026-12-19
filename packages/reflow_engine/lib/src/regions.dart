@@ -65,9 +65,11 @@ PageRegions detectRegions(List<TextLine> lines, PageInput page) {
   // Captions; further lines of side captions are caption text, never
   // labels or table cells.
   final column = _textColumn(lines);
+  final directory = isDirectoryPage(lines.map((l) => l.text));
   final captions = [
-    for (final l in lines)
-      if (isCaption(l.text) && !continuesTextAbove(lines, l, pitch)) l,
+    if (!directory)
+      for (final l in lines)
+        if (isCaption(l.text) && !continuesTextAbove(lines, l, pitch)) l,
   ];
   final blocks = {
     for (final c in captions) c: _sideCaptionLines(lines, c, column, pitch),

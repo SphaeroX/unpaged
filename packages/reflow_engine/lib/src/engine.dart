@@ -7,6 +7,7 @@ import 'package:reflow_engine/src/paragraphs.dart';
 import 'package:reflow_engine/src/reading_order.dart';
 import 'package:reflow_engine/src/regions.dart';
 import 'package:reflow_engine/src/running_elements.dart';
+import 'package:reflow_engine/src/symbol_glyphs.dart';
 import 'package:reflow_engine/src/text_patterns.dart';
 
 /// Whether the graphics of [page] ([PageInput.graphics]) help to lay it
@@ -20,10 +21,10 @@ class ReflowEngine {
   const new();
 
   /// Increase whenever the output for the same input changes.
-  static const version = 6;
+  static const version = 7;
 
   ReflowDocument reflow(DocumentInput document) {
-    final input = normalizeMathGlyphs(document);
+    final input = normalizeSymbolGlyphs(normalizeMathGlyphs(document));
     final rawLines = [for (final page in input.pages) buildLines(page.chars)];
     final bodyLines = removeRunningElements(input.pages, rawLines);
 

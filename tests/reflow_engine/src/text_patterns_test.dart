@@ -9,6 +9,8 @@ void main() {
       'FIG. 3. Band diagram.',
       'Table 1. Results per field.',
       'Abb. 4: Aufbau.',
+      'Bild 2: Aufbau einer Pflanze (4)',
+      'Bild 18: Kompost im Herbst (27)',
       'Fig. 1.3 Scheme of coating',
       'Fig. 2.10 Changing of the',
       'Table 2.2 Calculating results',
@@ -28,9 +30,31 @@ void main() {
       'Fig. 2.6 as a solid, test).',
       'Table 2.11, the velocities in the gap are higher',
       'Figure 3 shows the results.',
+      'Bild 1 zeigt den Aufbau der Pflanze.',
+      'Bildschirme und Tastaturen im Büro',
+      // Entries of a list of figures or tables, with a dot leader.
+      'Bild 1: Tomaten im Gewächshaus ...... 15',
+      'Tabelle 2: Erntemengen pro Beet.......................50',
+      'Figure 3: Results . . . . . . . . . . 12',
       'Fig. 2.45) and the calculation does not show any difference',
     ]) {
       test('"$text" is body text', () => expect(isCaption(text), isFalse));
+    }
+  });
+
+  group('startsListItem', () {
+    for (final text in [
+      '• Punkt',
+      '▪ Punkt',
+      '➢ Punkt',
+      '✓ Punkt',
+      '❖ Punkt',
+      '■ Punkt',
+      '– Punkt',
+    ]) {
+      test('"$text" starts a list item', () {
+        expect(startsListItem(text), isTrue);
+      });
     }
   });
 
